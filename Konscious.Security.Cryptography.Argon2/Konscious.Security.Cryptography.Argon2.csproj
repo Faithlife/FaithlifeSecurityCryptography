@@ -18,7 +18,7 @@ C# Implementation of the Argon2 1.3 spec with variants for Argon2i, Argon2d, and
   <ItemGroup>
     <ProjectReference Include="../Konscious.Security.Cryptography.Blake2/Konscious.Security.Cryptography.Blake2.csproj" />
   </ItemGroup>
-  <ItemGroup>
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net4.6' or '$(TargetFramework)' == 'netstandard2.0' ">
     <PackageReference Include="System.Memory" />
   </ItemGroup>
 </Project>

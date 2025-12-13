@@ -4,6 +4,7 @@
     <NoWarn>$(NoWarn);NU1507</NoWarn>
     <DebugType>embedded</DebugType>
     <LangVersion>14.0</LangVersion>
+    <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
     <Authors>Keef Aragon</Authors>

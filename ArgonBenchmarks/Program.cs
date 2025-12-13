@@ -28,7 +28,7 @@ namespace ArgonBenchmarks
     public class ArgonBenchmarks
     {
         private readonly string _toHash = "iamapasswordthatneedshashing";
-        private Argon2id _argon;
+        private Argon2id _argon = null!;
 
         [Benchmark]
         public async Task<byte[]> GetHashAsync()
@@ -75,7 +75,7 @@ namespace ArgonBenchmarks
     {
         private readonly byte[] _toBlitWithBytes = new byte[64];
         private readonly byte[] _bytes = new byte[128 * 8 * 1024];
-        private ulong[] _longs;
+        private ulong[] _longs = null!;
 
         private static readonly Random _random = new Random();
 
