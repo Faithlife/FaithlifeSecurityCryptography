@@ -19,7 +19,7 @@ namespace Konscious.Security.Cryptography
         {
             get
             {
-                if (index < 0 || index > BlockCount)
+                if (index < 0 || index >= BlockCount)
                 {
                     throw new ArgumentOutOfRangeException(nameof(index));
                 }

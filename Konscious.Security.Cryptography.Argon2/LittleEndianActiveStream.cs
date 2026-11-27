@@ -154,7 +154,7 @@ namespace Konscious.Security.Cryptography
 
         private void BufferArray(byte[] value, int offset, int length)
         {
-            ReserveBuffer(value.Length);
+            ReserveBuffer(length);
             Array.Copy(value, offset, _buffer, 0, length);
         }
 
