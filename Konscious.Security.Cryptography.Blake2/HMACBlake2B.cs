@@ -29,6 +29,7 @@ namespace Konscious.Security.Cryptography
             }
 
             _hashSize = hashSize;
+            HashSizeValue = hashSize;
             _createImpl = CreateImplementation;
             Key = Array.Empty<byte>();
         }
@@ -46,7 +47,7 @@ namespace Konscious.Security.Cryptography
                 keyData = Array.Empty<byte>();
             }
 
-            if (keyData.Length > 64)
+            if (keyData.Length > MaxKeySize)
             {
                 throw new ArgumentException("Key needs to be between 0 and 64 bytes", nameof(keyData));
             }
@@ -84,7 +85,15 @@ namespace Konscious.Security.Cryptography
 
             set
             {
+                if (value is null)
+                    throw new ArgumentNullException(nameof(value));
+                if (value.Length > MaxKeySize)
+                    throw new ArgumentException("Key needs to be between 0 and 64 bytes", nameof(value));
+
                 base.Key = value;
+
+                // the next hash must use the new key
+                _implementation = null;
             }
         }
 
@@ -118,8 +127,51 @@ namespace Konscious.Security.Cryptography
         /// <returns>The final hash from HashCore</returns>
         protected override byte[] HashFinal()
         {
-            return _implementation!.Final();
+            if (_implementation == null)
+                Initialize();
+
+            var result = _implementation.Final();
+
+            // the next hash starts from a freshly keyed state
+            _implementation = null;
+            return result;
         }
+
+#if NET
+        /// <summary>
+        /// Implementation of HashCore
+        /// </summary>
+        /// <param name="source">The data to hash</param>
+        protected override void HashCore(ReadOnlySpan<byte> source)
+        {
+            if (_implementation == null)
+                Initialize();
+
+            _implementation.Update(source);
+        }
+
+        /// <summary>
+        /// Finish hashing and write the final hash to <paramref name="destination"/>
+        /// </summary>
+        /// <param name="destination">The buffer to receive the hash</param>
+        /// <param name="bytesWritten">The number of bytes written to <paramref name="destination"/></param>
+        /// <returns><c>true</c> if <paramref name="destination"/> was large enough to receive the hash</returns>
+        protected override bool TryHashFinal(Span<byte> destination, out int bytesWritten)
+        {
+            var hashBytes = _hashSize / 8;
+            if (destination.Length < hashBytes)
+            {
+                bytesWritten = 0;
+                return false;
+            }
+
+            var result = HashFinal();
+            result.AsSpan().CopyTo(destination);
+            Array.Clear(result, 0, result.Length);
+            bytesWritten = hashBytes;
+            return true;
+        }
+#endif
 
         private Blake2bBase CreateImplementation()
         {
@@ -128,6 +180,8 @@ namespace Konscious.Security.Cryptography
 
             return new Blake2bNormal(_hashSize / 8);
         }
+
+        private const int MaxKeySize = 64;
 
         Blake2bBase? _implementation;
         private readonly int _hashSize;

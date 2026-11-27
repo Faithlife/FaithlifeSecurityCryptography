@@ -19,8 +19,8 @@ namespace Konscious.Security.Cryptography
 
         public void Initialize(byte[]? key)
         {
-            if ((key?.Length ?? 0) > _b.Length)
-                throw new ArgumentException($"Blake2 key size is too large. Max size is {_b.Length} bytes", nameof(key));
+            if ((key?.Length ?? 0) > 64)
+                throw new ArgumentException("Blake2 key size is too large. Max size is 64 bytes", nameof(key));
             
             Array.Copy(Blake2Constants.IV, _h, 8);
             _h[0] ^= 0x01010000UL ^ (((ulong)(key?.Length ?? 0)) << 8) ^ _hashSize;
@@ -58,6 +58,32 @@ namespace Konscious.Security.Cryptography
                 size -= nextChunk;
             }
         }
+
+#if NET
+        public void Update(ReadOnlySpan<byte> data)
+        {
+            while (data.Length > 0)
+            {
+                if (_c == 128)
+                {
+                    _t[0] += (ulong)_c;
+                    if (_t[0] < (ulong)_c)
+                        ++_t[1];
+
+                    // we filled our buffer
+                    this.Compress(false);
+                    _c = 0;
+                }
+
+                int nextChunk = Math.Min(data.Length, 128 - _c);
+
+                // copy the next batch of data
+                data.Slice(0, nextChunk).CopyTo(_b.AsSpan(_c));
+                _c += nextChunk;
+                data = data.Slice(nextChunk);
+            }
+        }
+#endif
 
         public byte[] Final()
         {
