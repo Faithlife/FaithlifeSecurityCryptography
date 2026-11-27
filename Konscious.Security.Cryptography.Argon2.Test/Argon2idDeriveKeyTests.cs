@@ -1,6 +1,8 @@
 namespace Konscious.Security.Cryptography
 {
     using System;
+    using System.Buffers;
+    using System.Linq;
     using System.Text;
     using Xunit;
 
@@ -14,6 +16,33 @@ namespace Konscious.Security.Cryptography
                 iterations: 2, memorySize: 65536, degreeOfParallelism: 1, outputLength: 32);
 
             Assert.Equal("09-31-61-15-D5-CF-24-ED-5A-15-A3-1A-3B-A3-26-E5-CF-32-ED-C2-47-02-98-7C-02-B6-56-6F-61-91-3C-F7", BitConverter.ToString(key));
+        }
+
+        [Fact]
+        public void IsCorrectWhenPooledMemoryIsDirty()
+        {
+            // put a dirty array of the size DeriveKey will rent (one 64 MiB lane) into the shared pool
+            const int laneLength = 128 * 65536;
+            var dirty = ArrayPool<ulong>.Shared.Rent(laneLength);
+            for (var i = 0; i < dirty.Length; i++)
+                dirty[i] = 0xDEADBEEFDEADBEEFUL;
+            ArrayPool<ulong>.Shared.Return(dirty);
+
+            var key = Argon2id.DeriveKey(Encoding.UTF8.GetBytes("password"), Encoding.UTF8.GetBytes("somesalt"),
+                iterations: 2, memorySize: 65536, degreeOfParallelism: 1, outputLength: 32);
+            Assert.Equal("09-31-61-15-D5-CF-24-ED-5A-15-A3-1A-3B-A3-26-E5-CF-32-ED-C2-47-02-98-7C-02-B6-56-6F-61-91-3C-F7", BitConverter.ToString(key));
+
+            // the memory Argon2 used is cleared before it goes back to the pool
+            var reused = ArrayPool<ulong>.Shared.Rent(laneLength);
+            try
+            {
+                if (ReferenceEquals(reused, dirty))
+                    Assert.All(reused.Take(laneLength), x => Assert.Equal(0UL, x));
+            }
+            finally
+            {
+                ArrayPool<ulong>.Shared.Return(reused);
+            }
         }
 
         [Fact]

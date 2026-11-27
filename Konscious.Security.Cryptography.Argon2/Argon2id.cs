@@ -31,6 +31,7 @@
         /// <param name="degreeOfParallelism">The number of lanes.</param>
         /// <param name="outputLength">The length of the derived key, in bytes; from 4 to 1024.</param>
         /// <returns>The derived key.</returns>
+        /// <remarks>The working memory is rented from <see cref="System.Buffers.ArrayPool{T}.Shared"/> and cleared before it is returned.</remarks>
         public static byte[] DeriveKey(ReadOnlySpan<byte> password, ReadOnlySpan<byte> salt, int iterations, int memorySize, int degreeOfParallelism, int outputLength)
         {
             if (outputLength < 4)
@@ -42,6 +43,7 @@
                 Iterations = iterations,
                 MemorySize = memorySize,
                 DegreeOfParallelism = degreeOfParallelism,
+                MemoryAllocator = ArrayPoolArgon2MemoryAllocator.Instance,
             };
             return argon2.GetBytes(outputLength);
         }
