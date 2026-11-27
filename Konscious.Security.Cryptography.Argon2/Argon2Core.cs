@@ -167,7 +167,19 @@ namespace Konscious.Security.Cryptography
             return result;
         }
 
-        internal unsafe static void Compress(Span<ulong> dest, Span<ulong> refb, Span<ulong> prev, bool withXor)
+        internal static void Compress(Span<ulong> dest, Span<ulong> refb, Span<ulong> prev, bool withXor)
+        {
+#if NET
+            if (ModifiedBlake2Avx2.IsSupported)
+            {
+                ModifiedBlake2Avx2.Compress(dest, refb, prev, withXor);
+                return;
+            }
+#endif
+            CompressScalar(dest, refb, prev, withXor);
+        }
+
+        internal unsafe static void CompressScalar(Span<ulong> dest, Span<ulong> refb, Span<ulong> prev, bool withXor)
         {
             var tmpblock = stackalloc ulong[dest.Length];
             for (var n = 0; n < 128; ++n)
