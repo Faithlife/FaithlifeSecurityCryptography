@@ -31,14 +31,25 @@ namespace Konscious.Security.Cryptography
                 Unsafe.Add(ref refDest, n) = withXor ? Avx2.Xor(Unsafe.Add(ref refState, n), Unsafe.Add(ref refDest, n)) : Unsafe.Add(ref refState, n);
             }
 
+            // copy each round's eight vectors into locals so that the round runs in registers
             for (int i = 0; i < 4; i++)
             {
-                Blake2Round1(ref stateVectors[8 * i + 0], ref stateVectors[8 * i + 4], ref stateVectors[8 * i + 1], ref stateVectors[8 * i + 5], ref stateVectors[8 * i + 2], ref stateVectors[8 * i + 6], ref stateVectors[8 * i + 3], ref stateVectors[8 * i + 7]);
+                ref var s = ref Unsafe.Add(ref refState, 8 * i);
+                var a0 = s; var b0 = Unsafe.Add(ref s, 1); var c0 = Unsafe.Add(ref s, 2); var d0 = Unsafe.Add(ref s, 3);
+                var a1 = Unsafe.Add(ref s, 4); var b1 = Unsafe.Add(ref s, 5); var c1 = Unsafe.Add(ref s, 6); var d1 = Unsafe.Add(ref s, 7);
+                Blake2Round1(ref a0, ref a1, ref b0, ref b1, ref c0, ref c1, ref d0, ref d1);
+                s = a0; Unsafe.Add(ref s, 1) = b0; Unsafe.Add(ref s, 2) = c0; Unsafe.Add(ref s, 3) = d0;
+                Unsafe.Add(ref s, 4) = a1; Unsafe.Add(ref s, 5) = b1; Unsafe.Add(ref s, 6) = c1; Unsafe.Add(ref s, 7) = d1;
             }
 
             for (int i = 0; i < 4; i++)
             {
-                Blake2Round2(ref stateVectors[0 + i], ref stateVectors[4 + i], ref stateVectors[8 + i], ref stateVectors[12 + i], ref stateVectors[16 + i], ref stateVectors[20 + i], ref stateVectors[24 + i], ref stateVectors[28 + i]);
+                ref var s = ref Unsafe.Add(ref refState, i);
+                var a0 = s; var a1 = Unsafe.Add(ref s, 4); var b0 = Unsafe.Add(ref s, 8); var b1 = Unsafe.Add(ref s, 12);
+                var c0 = Unsafe.Add(ref s, 16); var c1 = Unsafe.Add(ref s, 20); var d0 = Unsafe.Add(ref s, 24); var d1 = Unsafe.Add(ref s, 28);
+                Blake2Round2(ref a0, ref a1, ref b0, ref b1, ref c0, ref c1, ref d0, ref d1);
+                s = a0; Unsafe.Add(ref s, 4) = a1; Unsafe.Add(ref s, 8) = b0; Unsafe.Add(ref s, 12) = b1;
+                Unsafe.Add(ref s, 16) = c0; Unsafe.Add(ref s, 20) = c1; Unsafe.Add(ref s, 24) = d0; Unsafe.Add(ref s, 28) = d1;
             }
 
             for (int i = 0; i < stateVectors.Length; i++)
@@ -171,6 +182,7 @@ namespace Konscious.Security.Cryptography
             d1 = Avx2.Permute4x64(tmp2, 0b_10_11_00_01);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Blake2Round1(ref Vector256<ulong> a0, ref Vector256<ulong> a1, ref Vector256<ulong> b0, ref Vector256<ulong> b1, ref Vector256<ulong> c0, ref Vector256<ulong> c1, ref Vector256<ulong> d0, ref Vector256<ulong> d1)
         {
             G1(ref a0, ref a1, ref b0, ref b1, ref c0, ref c1, ref d0, ref d1);
@@ -181,6 +193,7 @@ namespace Konscious.Security.Cryptography
             Undiagonalize1(ref b0, ref c0, ref d0, ref b1, ref c1, ref d1);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Blake2Round2(ref Vector256<ulong> a0, ref Vector256<ulong> a1, ref Vector256<ulong> b0, ref Vector256<ulong> b1, ref Vector256<ulong> c0, ref Vector256<ulong> c1, ref Vector256<ulong> d0, ref Vector256<ulong> d1)
         {
             G1(ref a0, ref a1, ref b0, ref b1, ref c0, ref c1, ref d0, ref d1);
