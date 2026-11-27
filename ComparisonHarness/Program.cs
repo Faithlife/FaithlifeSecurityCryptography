@@ -74,7 +74,7 @@ namespace ComparisonHarness
 
                     try
                     {
-                        var referenceHash = await GetCSharpHashAsync(salt, pass, argonParams);
+                        var referenceHash = GetCSharpHash(salt, pass, argonParams);
                         var info = new ProcessStartInfo("python.exe", $"{_pythonFilePath} {argonParams.MemoryKb} {argonParams.Parallelism} {argonParams.Iterations} {argonParams.HashLength} { referenceHash} {pass}")
                         {
                             RedirectStandardOutput = true,
@@ -104,7 +104,7 @@ namespace ComparisonHarness
             });
         }
 
-        private static async Task<string> GetCSharpHashAsync(string salt, string pass, ArgonParams argonParams)
+        private static string GetCSharpHash(string salt, string pass, ArgonParams argonParams)
         {
             var asBytes = Encoding.UTF8.GetBytes(pass);
             using var argon = new Argon2id(asBytes)
@@ -116,7 +116,7 @@ namespace ComparisonHarness
 
             argon.Salt = Encoding.UTF8.GetBytes(salt);
             //Console.WriteLine($"Salt is: {salt}");
-            var hash = await argon.GetBytesAsync(argonParams.HashLength);
+            var hash = argon.GetBytes(argonParams.HashLength);
             return argonParams.ToString(argon.Salt, hash);
         }
 

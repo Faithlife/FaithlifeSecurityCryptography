@@ -26,7 +26,9 @@ namespace Konscious.Security.Cryptography
         public async Task GetBytesAsyncMatchesRfc(string type, string expected)
         {
             using var argon2 = Create(type);
+#pragma warning disable CS0618 // GetBytesAsync is obsolete, but should keep working
             Assert.Equal(expected, ToHex(await argon2.GetBytesAsync(32)));
+#pragma warning restore CS0618
         }
 
         [Theory]

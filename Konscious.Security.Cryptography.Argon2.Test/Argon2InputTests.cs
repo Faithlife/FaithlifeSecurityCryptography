@@ -43,13 +43,12 @@ namespace Konscious.Security.Cryptography
         }
 
         [Fact]
-        public async Task GetBytesAfterDisposeThrows()
+        public void GetBytesAfterDisposeThrows()
         {
             var argon2 = Create(Encoding.UTF8.GetBytes("password"));
             argon2.Dispose();
 
             Assert.Throws<ObjectDisposedException>(() => argon2.GetBytes(32));
-            await Assert.ThrowsAsync<ObjectDisposedException>(() => argon2.GetBytesAsync(32));
         }
 
         private static Argon2id Create(byte[] password) =>

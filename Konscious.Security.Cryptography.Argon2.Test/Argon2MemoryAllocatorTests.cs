@@ -192,14 +192,14 @@ namespace Konscious.Security.Cryptography
         }
 
         [Fact]
-        public async Task RentedBuffersAreReturnedWhenALaneRentThrows()
+        public void RentedBuffersAreReturnedWhenALaneRentThrows()
         {
             var password = Encoding.UTF8.GetBytes("correct horse battery staple");
             var alloc = new ThrowOnNthRentAllocator(throwOn: 2); // succeed for lane 0, fail renting lane 1
 
             using var hasher = NewHasher(password, alloc);
 
-            await Assert.ThrowsAsync<OutOfMemoryException>(() => hasher.GetBytesAsync(32));
+            Assert.Throws<OutOfMemoryException>(() => hasher.GetBytes(32));
 
             Assert.Equal(1, alloc.SuccessfulRents);                 // lane 0 was rented before lane 1 threw
             Assert.Equal(alloc.SuccessfulRents, alloc.ReturnCount); // and it was returned, not leaked

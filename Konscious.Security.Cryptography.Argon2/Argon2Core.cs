@@ -2,10 +2,9 @@ namespace Konscious.Security.Cryptography
 {
     using System;
     using System.Linq;
+    using System.Runtime.ExceptionServices;
     using System.Runtime.InteropServices;
     using System.Threading.Tasks;
-
-
 
     internal abstract class Argon2Core
     {
@@ -31,12 +30,12 @@ namespace Konscious.Security.Cryptography
         public IArgon2MemoryAllocator MemoryAllocator { get; set; } = DefaultArgon2MemoryAllocator.Instance;
 
         // private stuff starts here
-        internal async Task<byte[]> Hash(byte[] password)
+        internal byte[] Hash(byte[] password)
         {
-            var lanes = await InitializeLanes(password).ConfigureAwait(false);
+            var lanes = InitializeLanes(password);
             try
             {
-                return await FillAndFinalize(lanes).ConfigureAwait(false);
+                return FillAndFinalize(lanes);
             }
             finally
             {
@@ -56,53 +55,78 @@ namespace Konscious.Security.Cryptography
             }
         }
 
-        private async Task<byte[]> FillAndFinalize(Argon2Lane[] lanes)
+        // Runs the work items in parallel (using the calling thread as one of the workers) and waits for all of
+        // them to finish. A single work item runs inline.
+        private static void RunInParallel(int count, Action<int> action)
         {
-            var start = 2;
-            for (var i = 0; i < Iterations; ++i)
+            if (count == 1)
             {
-                for (var s = 0; s < 4; s++)
+                action(0);
+                return;
+            }
+
+            try
+            {
+                Parallel.For(0, count, action);
+            }
+            catch (AggregateException ex) when (ex.InnerExceptions.Count == 1)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerExceptions[0]).Throw();
+                throw;
+            }
+        }
+
+        private byte[] FillAndFinalize(Argon2Lane[] lanes)
+        {
+            for (var pass = 0; pass < Iterations; ++pass)
+            {
+                for (var slice = 0; slice < 4; slice++)
                 {
-                    var segment = Enumerable.Range(0, lanes.Length).Select(l => Task.Run(() =>
-                    {
-                        var lane = lanes[l];
-                        var segmentLength = lane.BlockCount / 4;
-                        var curOffset = s * segmentLength + start;
-
-                        var prevLane = l;
-                        var prevOffset = curOffset - 1;
-                        if (curOffset == 0)
-                        {
-                            prevOffset = lane.BlockCount - 1;
-                        }
-
-                        var state = GenerateState(lanes, segmentLength, i, l, s);
-                        for (var c = start; c < segmentLength; ++c, curOffset++)
-                        {
-                            var pseudoRand = state.PseudoRand(c, prevLane, prevOffset);
-                            var refLane = (uint)(pseudoRand >> 32) % lanes.Length;
-
-                            if (i == 0 && s == 0)
-                            {
-                                refLane = l;
-                            }
-
-                            var refIndex = IndexAlpha(l == refLane, (uint)pseudoRand, lane.BlockCount, segmentLength, i, s, c);
-                            var refBlock = lanes[refLane][refIndex].Span;
-                            var curBlock = lane[curOffset].Span;
-
-                            // Argon2 1.3: the first pass overwrites each block; later passes XOR into it
-                            Compress(curBlock, refBlock, lanes[prevLane][prevOffset].Span, withXor: i != 0);
-                            prevOffset = curOffset;
-                        }
-                    }));
-
-                    await Task.WhenAll(segment).ConfigureAwait(false);
-                    start = 0;
+                    // the segments of a slice are independent; each slice is a synchronization point
+                    var passClosure = pass;
+                    var sliceClosure = slice;
+                    RunInParallel(lanes.Length, lane => FillSegment(lanes, passClosure, sliceClosure, lane));
                 }
             }
 
             return Finalize(lanes);
+        }
+
+        private void FillSegment(Argon2Lane[] lanes, int pass, int slice, int l)
+        {
+            // the first two blocks of each lane are filled by InitializeLanes
+            var start = pass == 0 && slice == 0 ? 2 : 0;
+
+            var lane = lanes[l];
+            var segmentLength = lane.BlockCount / 4;
+            var curOffset = slice * segmentLength + start;
+
+            var prevLane = l;
+            var prevOffset = curOffset - 1;
+            if (curOffset == 0)
+            {
+                prevOffset = lane.BlockCount - 1;
+            }
+
+            var state = GenerateState(lanes, segmentLength, pass, l, slice);
+            for (var c = start; c < segmentLength; ++c, curOffset++)
+            {
+                var pseudoRand = state.PseudoRand(c, prevLane, prevOffset);
+                var refLane = (uint)(pseudoRand >> 32) % lanes.Length;
+
+                if (pass == 0 && slice == 0)
+                {
+                    refLane = l;
+                }
+
+                var refIndex = IndexAlpha(l == refLane, (uint)pseudoRand, lane.BlockCount, segmentLength, pass, slice, c);
+                var refBlock = lanes[refLane][refIndex].Span;
+                var curBlock = lane[curOffset].Span;
+
+                // Argon2 1.3: the first pass overwrites each block; later passes XOR into it
+                Compress(curBlock, refBlock, lanes[prevLane][prevOffset].Span, withXor: pass != 0);
+                prevOffset = curOffset;
+            }
         }
 
         private static void XorLanes(Argon2Lane[] lanes)
@@ -166,12 +190,12 @@ namespace Konscious.Security.Cryptography
 
         internal abstract IArgon2PseudoRands GenerateState(Argon2Lane[] lanes, int segmentLength, int pass, int lane, int slice);
 
-        internal async Task<Argon2Lane[]> InitializeLanes(byte[] password)
+        internal Argon2Lane[] InitializeLanes(byte[] password)
         {
             var blockHash = Initialize(password);
             try
             {
-                return await InitializeLanesFromHash(blockHash).ConfigureAwait(false);
+                return InitializeLanesFromHash(blockHash);
             }
             finally
             {
@@ -180,7 +204,7 @@ namespace Konscious.Security.Cryptography
             }
         }
 
-        private async Task<Argon2Lane[]> InitializeLanesFromHash(byte[] blockHash)
+        private Argon2Lane[] InitializeLanesFromHash(byte[] blockHash)
         {
             var lanes = new Argon2Lane[DegreeOfParallelism];
 
@@ -211,39 +235,25 @@ namespace Konscious.Security.Cryptography
                 throw;
             }
 
-            Task[] init = new Task[lanes.Length * 2];
-            for (var i = 0; i < lanes.Length; ++i)
-            {
-                int taskIndex = i * 2;
-                int iClosure = i;
-                init[taskIndex] = Task.Run(() =>
-                {
-                    using var stream = new LittleEndianActiveStream();
-                    stream.Expose(blockHash);
-                    stream.Expose(0);
-                    stream.Expose(iClosure);
-
-                    ModifiedBlake2.Blake2Prime(lanes[iClosure][0], stream);
-                });
-
-                init[taskIndex + 1] = Task.Run(() =>
-                {
-                    using var stream = new LittleEndianActiveStream();
-                    stream.Expose(blockHash);
-                    stream.Expose(1);
-                    stream.Expose(iClosure);
-
-                    ModifiedBlake2.Blake2Prime(lanes[iClosure][1], stream);
-                });
-            }
-
             try
             {
-                await Task.WhenAll(init).ConfigureAwait(false);
+                // fill the first two blocks of each lane
+                RunInParallel(lanes.Length * 2, n =>
+                {
+                    var lane = n / 2;
+                    var block = n % 2;
+
+                    using var stream = new LittleEndianActiveStream();
+                    stream.Expose(blockHash);
+                    stream.Expose(block);
+                    stream.Expose(lane);
+
+                    ModifiedBlake2.Blake2Prime(lanes[lane][block], stream);
+                });
             }
             catch
             {
-                // Task.WhenAll completes only once every task has finished, so no worker is still touching a
+                // RunInParallel returns only once every work item has finished, so no worker is still touching a
                 // lane buffer here; returning them to the allocator is safe.
                 ReturnLanes(lanes);
                 throw;

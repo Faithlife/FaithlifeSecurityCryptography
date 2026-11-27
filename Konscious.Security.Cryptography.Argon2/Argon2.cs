@@ -35,22 +35,29 @@ namespace Konscious.Security.Cryptography
         /// <summary>
         /// Implementation of GetBytes
         /// </summary>
+        /// <remarks>The lanes are processed in parallel; the calling thread does part of the work.</remarks>
         public override byte[] GetBytes(int bc)
         {
             ValidateParameters(bc);
-            var task = Task.Run(async () => await GetBytesAsyncImpl(bc).ConfigureAwait(false) );
-            return task.Result;
-        }
 
+            var n = BuildCore(bc);
+            n.Salt = Salt;
+            n.Secret = KnownSecret;
+            n.AssociatedData = AssociatedData;
+            n.Iterations = Iterations;
+            n.MemorySize = MemorySize;
+            n.DegreeOfParallelism = DegreeOfParallelism;
+            n.MemoryAllocator = MemoryAllocator ?? DefaultArgon2MemoryAllocator.Instance;
+
+            return n.Hash(_password);
+        }
 
         /// <summary>
-        /// Implementation of GetBytes
+        /// Calls <see cref="GetBytes"/> and returns the result as a completed task.
         /// </summary>
-        public Task<byte[]> GetBytesAsync(int bc)
-        {
-            ValidateParameters(bc);
-            return GetBytesAsyncImpl(bc);
-        }
+        /// <remarks>Argon2 is CPU-bound and does no asynchronous work, so this method runs synchronously.</remarks>
+        [Obsolete("Argon2 does no asynchronous work; use GetBytes instead.")]
+        public Task<byte[]> GetBytesAsync(int bc) => Task.FromResult(GetBytes(bc));
 
         /// <summary>
         /// The password hashing salt
@@ -145,20 +152,6 @@ namespace Konscious.Security.Cryptography
 
             if (DegreeOfParallelism < 1)
                 throw new InvalidOperationException("Argon2 requires at least 1 thread (DegreeOfParallelism)");
-        }
-
-        private Task<byte[]> GetBytesAsyncImpl(int bc)
-        {
-            var n = BuildCore(bc);
-            n.Salt = Salt;
-            n.Secret = KnownSecret;
-            n.AssociatedData = AssociatedData;
-            n.Iterations = Iterations;
-            n.MemorySize = MemorySize;
-            n.DegreeOfParallelism = DegreeOfParallelism;
-            n.MemoryAllocator = MemoryAllocator ?? DefaultArgon2MemoryAllocator.Instance;
-
-            return n.Hash(_password);
         }
 
         private readonly byte[] _password;
