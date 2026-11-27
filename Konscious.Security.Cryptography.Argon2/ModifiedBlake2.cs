@@ -1,65 +1,67 @@
 using System;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace Konscious.Security.Cryptography
 {
     internal static class ModifiedBlake2
     {
 
-        private static ulong Rotate(ulong x, int y)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static ulong Rotate(ulong x, int y) => (x >> y) | (x << (64 - y));
+
+        // fBlaMka: x + y + 2 * lo32(x) * lo32(y)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static ulong MulAdd(ulong x, ulong y) => x + y + 2 * ((x & 0xffffffff) * (y & 0xffffffff));
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ModifiedG(ref ulong a, ref ulong b, ref ulong c, ref ulong d)
         {
-            return (((x) >> (y)) ^ ((x) << (64 - (y))));
+            a = MulAdd(a, b);
+            d = Rotate(d ^ a, 32);
+            c = MulAdd(c, d);
+            b = Rotate(b ^ c, 24);
+            a = MulAdd(a, b);
+            d = Rotate(d ^ a, 16);
+            c = MulAdd(c, d);
+            b = Rotate(b ^ c, 63);
         }
 
-        private unsafe static void ModifiedG(ulong *v, int a, int b, int c, int d)
+        // The BLAKE2 round on 16 words, computed in locals so that the JIT keeps them in registers.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void Round(ref ulong v0, ref ulong v1, ref ulong v2, ref ulong v3, ref ulong v4, ref ulong v5, ref ulong v6, ref ulong v7,
+            ref ulong v8, ref ulong v9, ref ulong v10, ref ulong v11, ref ulong v12, ref ulong v13, ref ulong v14, ref ulong v15)
         {
-            var t = (v[a] & 0xffffffff) * (v[b] & 0xffffffff);
-            v[a] = v[a] + v[b] + 2 * t;
-
-            v[d] = Rotate(v[d] ^ v[a], 32);
-
-            t = (v[c] & 0xffffffff) * (v[d] & 0xffffffff);
-            v[c] = v[c] + v[d] + 2 * t;
-
-            v[b] = Rotate(v[b] ^ v[c], 24);
-
-            t = (v[a] & 0xffffffff) * (v[b] & 0xffffffff);
-            v[a] = v[a] + v[b] + 2 * t;
-
-
-            v[d] = Rotate(v[d] ^ v[a], 16);
-
-            t = (v[c] & 0xffffffff) * (v[d] & 0xffffffff);
-            v[c] = v[c] + v[d] + 2 * t;
-
-            v[b] = Rotate(v[b] ^ v[c], 63);
+            ModifiedG(ref v0, ref v4, ref v8, ref v12);
+            ModifiedG(ref v1, ref v5, ref v9, ref v13);
+            ModifiedG(ref v2, ref v6, ref v10, ref v14);
+            ModifiedG(ref v3, ref v7, ref v11, ref v15);
+            ModifiedG(ref v0, ref v5, ref v10, ref v15);
+            ModifiedG(ref v1, ref v6, ref v11, ref v12);
+            ModifiedG(ref v2, ref v7, ref v8, ref v13);
+            ModifiedG(ref v3, ref v4, ref v9, ref v14);
         }
 
+        // Applies the round to the 16 consecutive words of row i.
         public unsafe static void DoRoundColumns(ulong *v, int i)
         {
-            i *= 16;
-            ModifiedG(v,     i, i + 4,  i + 8, i + 12);
-            ModifiedG(v, i + 1, i + 5,  i + 9, i + 13);
-            ModifiedG(v, i + 2, i + 6, i + 10, i + 14);
-            ModifiedG(v, i + 3, i + 7, i + 11, i + 15);
-            ModifiedG(v,     i, i + 5, i + 10, i + 15);
-            ModifiedG(v, i + 1, i + 6, i + 11, i + 12);
-            ModifiedG(v, i + 2, i + 7,  i + 8, i + 13);
-            ModifiedG(v, i + 3, i + 4,  i + 9, i + 14);
+            var p = v + 16 * i;
+            ulong v0 = p[0], v1 = p[1], v2 = p[2], v3 = p[3], v4 = p[4], v5 = p[5], v6 = p[6], v7 = p[7];
+            ulong v8 = p[8], v9 = p[9], v10 = p[10], v11 = p[11], v12 = p[12], v13 = p[13], v14 = p[14], v15 = p[15];
+            Round(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7, ref v8, ref v9, ref v10, ref v11, ref v12, ref v13, ref v14, ref v15);
+            p[0] = v0; p[1] = v1; p[2] = v2; p[3] = v3; p[4] = v4; p[5] = v5; p[6] = v6; p[7] = v7;
+            p[8] = v8; p[9] = v9; p[10] = v10; p[11] = v11; p[12] = v12; p[13] = v13; p[14] = v14; p[15] = v15;
         }
 
-
+        // Applies the round to the 16 words of column i: words 2i and 2i + 1 of each row.
         public unsafe static void DoRoundRows(ulong *v, int i)
         {
-            i *= 2;
-            ModifiedG(v,      i, i + 32, i + 64, i +  96);
-            ModifiedG(v, i +  1, i + 33, i + 65, i +  97);
-            ModifiedG(v, i + 16, i + 48, i + 80, i + 112);
-            ModifiedG(v, i + 17, i + 49, i + 81, i + 113);
-            ModifiedG(v,      i, i + 33, i + 80, i + 113);
-            ModifiedG(v, i +  1, i + 48, i + 81, i +  96);
-            ModifiedG(v, i + 16, i + 49, i + 64, i +  97);
-            ModifiedG(v, i + 17, i + 32, i + 65, i + 112);
+            var p = v + 2 * i;
+            ulong v0 = p[0], v1 = p[1], v2 = p[16], v3 = p[17], v4 = p[32], v5 = p[33], v6 = p[48], v7 = p[49];
+            ulong v8 = p[64], v9 = p[65], v10 = p[80], v11 = p[81], v12 = p[96], v13 = p[97], v14 = p[112], v15 = p[113];
+            Round(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7, ref v8, ref v9, ref v10, ref v11, ref v12, ref v13, ref v14, ref v15);
+            p[0] = v0; p[1] = v1; p[16] = v2; p[17] = v3; p[32] = v4; p[33] = v5; p[48] = v6; p[49] = v7;
+            p[64] = v8; p[65] = v9; p[80] = v10; p[81] = v11; p[96] = v12; p[97] = v13; p[112] = v14; p[113] = v15;
         }
 
         /// <summary>
