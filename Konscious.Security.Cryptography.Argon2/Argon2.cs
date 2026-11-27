@@ -21,7 +21,8 @@ namespace Konscious.Security.Cryptography
             if (password == null || password.Length == 0)
                 throw new ArgumentException("Argon2 needs a password set", nameof(password));
 
-            _password = password;
+            // copy the password so that the caller can clear their array; the copy is cleared by Dispose
+            _password = (byte[])password.Clone();
         }
 
         /// <summary>
@@ -54,17 +55,32 @@ namespace Konscious.Security.Cryptography
         /// <summary>
         /// The password hashing salt
         /// </summary>
-        public byte[]? Salt { get; set; }
+        /// <remarks>The value is copied when it is set.</remarks>
+        public byte[]? Salt
+        {
+            get => _salt;
+            set => _salt = (byte[]?)value?.Clone();
+        }
 
         /// <summary>
         /// An optional secret to use while hashing the Password
         /// </summary>
-        public byte[]? KnownSecret { get; set; }
+        /// <remarks>The value is copied when it is set, and the copy is cleared by <see cref="DeriveBytes.Dispose()"/>.</remarks>
+        public byte[]? KnownSecret
+        {
+            get => _knownSecret;
+            set => _knownSecret = (byte[]?)value?.Clone();
+        }
 
         /// <summary>
         /// Any extra associated data to use while hashing the password
         /// </summary>
-        public byte[]? AssociatedData { get; set; }
+        /// <remarks>The value is copied when it is set.</remarks>
+        public byte[]? AssociatedData
+        {
+            get => _associatedData;
+            set => _associatedData = (byte[]?)value?.Clone();
+        }
 
         /// <summary>
         /// The number of iterations to apply to the password hash
@@ -91,8 +107,33 @@ namespace Konscious.Security.Cryptography
 
         internal abstract Argon2Core BuildCore(int bc);
 
+        /// <summary>
+        /// Clears the copies of the password and <see cref="KnownSecret"/> held by this instance.
+        /// </summary>
+        /// <param name="disposing"><c>true</c> when called from <see cref="DeriveBytes.Dispose()"/>.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && !_disposed)
+            {
+                _disposed = true;
+                ClearArray(_password);
+                ClearArray(_knownSecret);
+            }
+
+            base.Dispose(disposing);
+        }
+
+        private static void ClearArray(byte[]? array)
+        {
+            if (array is not null)
+                Array.Clear(array, 0, array.Length);
+        }
+
         private void ValidateParameters(int bc)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(GetType().Name);
+
             if (bc > 1024)
                 throw new NotSupportedException("Current implementation of Argon2 only supports generating up to 1024 bytes");
 
@@ -120,6 +161,10 @@ namespace Konscious.Security.Cryptography
             return n.Hash(_password);
         }
 
-        private byte[] _password;
+        private readonly byte[] _password;
+        private byte[]? _salt;
+        private byte[]? _knownSecret;
+        private byte[]? _associatedData;
+        private bool _disposed;
     }
 }
