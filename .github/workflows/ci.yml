@@ -1,0 +1,64 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches: [master]
+    tags-ignore: ['**']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+defaults:
+  run:
+    shell: pwsh
+
+permissions:
+  contents: read
+
+jobs:
+  build-matrix:
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v6
+    - name: Install .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 8.0.x
+        global-json-file: global.json
+    - name: Restore
+      run: ./build.ps1 restore
+    - name: Build
+      run: ./build.ps1 build --skip restore
+    - name: Test
+      run: ./build.ps1 test --skip build
+    - name: Package
+      run: ./build.ps1 package --skip test
+    - name: Upload packages
+      if: matrix.os == 'windows-latest'
+      uses: actions/upload-artifact@v7
+      with:
+        name: nuget-packages
+        path: release/*.nupkg
+        if-no-files-found: error
+
+  build:
+    name: Build
+    runs-on: ubuntu-slim
+    needs: build-matrix
+    if: ${{ always() }}
+    steps:
+    - name: Build failed
+      if: ${{ needs.build-matrix.result != 'success' }}
+      run: Write-Host "Build failed."; exit 1
+    - name: Build succeeded
+      if: ${{ needs.build-matrix.result == 'success' }}
+      run: Write-Host "Build succeeded."

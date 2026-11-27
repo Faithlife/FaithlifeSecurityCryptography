@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
     <TargetFrameworks>net462;net8.0</TargetFrameworks>
     <DebugType>embedded</DebugType>
   </PropertyGroup>

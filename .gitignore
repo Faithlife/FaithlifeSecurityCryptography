@@ -7,3 +7,5 @@ project.lock.json
 /Konscious.Security.Cryptography.Blake2/Properties/PublishProfiles
 /publish
 /**/BenchmarkDotNet.Artifacts/
+artifacts/
+release/
