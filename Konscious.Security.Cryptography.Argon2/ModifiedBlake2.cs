@@ -42,26 +42,52 @@ namespace Konscious.Security.Cryptography
             ModifiedG(ref v3, ref v4, ref v9, ref v14);
         }
 
-        // Applies the round to the 16 consecutive words of row i.
-        public unsafe static void DoRoundColumns(ulong *v, int i)
+        /// <summary>
+        /// The Argon2 compression function G: dest = P(R) ^ R, or P(R) ^ R ^ dest when <paramref name="withXor"/>,
+        /// where R = ref ^ prev and P applies the round to each row and then to each column of R.
+        /// </summary>
+        public unsafe static void Compress(ulong* dest, ulong* refb, ulong* prev, bool withXor)
         {
-            var p = v + 16 * i;
-            ulong v0 = p[0], v1 = p[1], v2 = p[2], v3 = p[3], v4 = p[4], v5 = p[5], v6 = p[6], v7 = p[7];
-            ulong v8 = p[8], v9 = p[9], v10 = p[10], v11 = p[11], v12 = p[12], v13 = p[13], v14 = p[14], v15 = p[15];
-            Round(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7, ref v8, ref v9, ref v10, ref v11, ref v12, ref v13, ref v14, ref v15);
-            p[0] = v0; p[1] = v1; p[2] = v2; p[3] = v3; p[4] = v4; p[5] = v5; p[6] = v6; p[7] = v7;
-            p[8] = v8; p[9] = v9; p[10] = v10; p[11] = v11; p[12] = v12; p[13] = v13; p[14] = v14; p[15] = v15;
+            var tmp = stackalloc ulong[128];
+
+            // The row rounds load R directly (and write R, or R ^ dest, to dest).
+            for (var i = 0; i < 8; i++)
+            {
+                var o = 16 * i;
+                ulong v0 = Load(dest, refb, prev, o + 0, withXor), v1 = Load(dest, refb, prev, o + 1, withXor);
+                ulong v2 = Load(dest, refb, prev, o + 2, withXor), v3 = Load(dest, refb, prev, o + 3, withXor);
+                ulong v4 = Load(dest, refb, prev, o + 4, withXor), v5 = Load(dest, refb, prev, o + 5, withXor);
+                ulong v6 = Load(dest, refb, prev, o + 6, withXor), v7 = Load(dest, refb, prev, o + 7, withXor);
+                ulong v8 = Load(dest, refb, prev, o + 8, withXor), v9 = Load(dest, refb, prev, o + 9, withXor);
+                ulong v10 = Load(dest, refb, prev, o + 10, withXor), v11 = Load(dest, refb, prev, o + 11, withXor);
+                ulong v12 = Load(dest, refb, prev, o + 12, withXor), v13 = Load(dest, refb, prev, o + 13, withXor);
+                ulong v14 = Load(dest, refb, prev, o + 14, withXor), v15 = Load(dest, refb, prev, o + 15, withXor);
+                Round(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7, ref v8, ref v9, ref v10, ref v11, ref v12, ref v13, ref v14, ref v15);
+                var p = tmp + o;
+                p[0] = v0; p[1] = v1; p[2] = v2; p[3] = v3; p[4] = v4; p[5] = v5; p[6] = v6; p[7] = v7;
+                p[8] = v8; p[9] = v9; p[10] = v10; p[11] = v11; p[12] = v12; p[13] = v13; p[14] = v14; p[15] = v15;
+            }
+
+            // The column rounds (words 2i and 2i + 1 of each row), which come last, XOR their results into dest.
+            for (var i = 0; i < 8; i++)
+            {
+                var p = tmp + 2 * i;
+                ulong v0 = p[0], v1 = p[1], v2 = p[16], v3 = p[17], v4 = p[32], v5 = p[33], v6 = p[48], v7 = p[49];
+                ulong v8 = p[64], v9 = p[65], v10 = p[80], v11 = p[81], v12 = p[96], v13 = p[97], v14 = p[112], v15 = p[113];
+                Round(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7, ref v8, ref v9, ref v10, ref v11, ref v12, ref v13, ref v14, ref v15);
+                var d = dest + 2 * i;
+                d[0] ^= v0; d[1] ^= v1; d[16] ^= v2; d[17] ^= v3; d[32] ^= v4; d[33] ^= v5; d[48] ^= v6; d[49] ^= v7;
+                d[64] ^= v8; d[65] ^= v9; d[80] ^= v10; d[81] ^= v11; d[96] ^= v12; d[97] ^= v13; d[112] ^= v14; d[113] ^= v15;
+            }
         }
 
-        // Applies the round to the 16 words of column i: words 2i and 2i + 1 of each row.
-        public unsafe static void DoRoundRows(ulong *v, int i)
+        // Returns R[n] = ref[n] ^ prev[n] and writes R[n] (or R[n] ^ dest[n] on later passes) to dest[n].
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private unsafe static ulong Load(ulong* dest, ulong* refb, ulong* prev, int n, bool withXor)
         {
-            var p = v + 2 * i;
-            ulong v0 = p[0], v1 = p[1], v2 = p[16], v3 = p[17], v4 = p[32], v5 = p[33], v6 = p[48], v7 = p[49];
-            ulong v8 = p[64], v9 = p[65], v10 = p[80], v11 = p[81], v12 = p[96], v13 = p[97], v14 = p[112], v15 = p[113];
-            Round(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7, ref v8, ref v9, ref v10, ref v11, ref v12, ref v13, ref v14, ref v15);
-            p[0] = v0; p[1] = v1; p[16] = v2; p[17] = v3; p[32] = v4; p[33] = v5; p[48] = v6; p[49] = v7;
-            p[64] = v8; p[65] = v9; p[80] = v10; p[81] = v11; p[96] = v12; p[97] = v13; p[112] = v14; p[113] = v15;
+            var r = refb[n] ^ prev[n];
+            dest[n] = withXor ? dest[n] ^ r : r;
+            return r;
         }
 
         /// <summary>

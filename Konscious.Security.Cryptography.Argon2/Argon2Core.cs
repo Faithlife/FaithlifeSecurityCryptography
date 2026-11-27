@@ -198,20 +198,11 @@ namespace Konscious.Security.Cryptography
 
         internal unsafe static void CompressScalar(Span<ulong> dest, Span<ulong> refb, Span<ulong> prev, bool withXor)
         {
-            var tmpblock = stackalloc ulong[dest.Length];
-            for (var n = 0; n < 128; ++n)
-            {
-                tmpblock[n] = refb[n] ^ prev[n];
-                dest[n] = withXor ? dest[n] ^ tmpblock[n] : tmpblock[n];
-            }
+            if (dest.Length < 128 || refb.Length < 128 || prev.Length < 128)
+                throw new ArgumentException("Argon2 blocks are 128 words");
 
-            for (var i = 0; i < 8; ++i)
-                ModifiedBlake2.DoRoundColumns(tmpblock, i);
-            for (var i = 0; i < 8; ++i)
-                ModifiedBlake2.DoRoundRows(tmpblock, i);
-
-            for (var n = 0; n < 128; ++n)
-                dest[n] ^= tmpblock[n];
+            fixed (ulong* d = dest, r = refb, p = prev)
+                ModifiedBlake2.Compress(d, r, p, withXor);
         }
 
         internal abstract IArgon2PseudoRands GenerateState(Argon2Lane[] lanes, int segmentLength, int pass, int lane, int slice);
