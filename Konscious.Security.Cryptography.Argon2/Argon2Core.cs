@@ -1,6 +1,7 @@
 namespace Konscious.Security.Cryptography
 {
     using System;
+    using System.Buffers.Binary;
     using System.Linq;
     using System.Runtime.ExceptionServices;
     using System.Runtime.InteropServices;
@@ -160,13 +161,9 @@ namespace Konscious.Security.Cryptography
         {
             XorLanes(lanes);
 
-            using var ds = new LittleEndianActiveStream();
-            ds.Expose(lanes[0][lanes[0].BlockCount - 1]);
-
-            ModifiedBlake2.Blake2Prime(lanes[0][1], ds, _tagLine);
+            var finalBlock = MemoryMarshal.AsBytes(lanes[0][lanes[0].BlockCount - 1].Span);
             var result = new byte[_tagLine];
-            var tmp = MemoryMarshal.Cast<ulong, byte>(lanes[0][1].Span).Slice(0,result.Length);
-            tmp.CopyTo(result);
+            ModifiedBlake2.HPrime(finalBlock, result);
             return result;
         }
 
@@ -243,12 +240,14 @@ namespace Konscious.Security.Cryptography
                     var lane = n / 2;
                     var block = n % 2;
 
-                    using var stream = new LittleEndianActiveStream();
-                    stream.Expose(blockHash);
-                    stream.Expose(block);
-                    stream.Expose(lane);
+                    // B[lane][block] = H'^(1024)(H0 || LE32(block) || LE32(lane))
+                    Span<byte> input = stackalloc byte[blockHash.Length + 8];
+                    blockHash.AsSpan().CopyTo(input);
+                    BinaryPrimitives.WriteInt32LittleEndian(input.Slice(blockHash.Length), block);
+                    BinaryPrimitives.WriteInt32LittleEndian(input.Slice(blockHash.Length + 4), lane);
 
-                    ModifiedBlake2.Blake2Prime(lanes[lane][block], stream);
+                    ModifiedBlake2.HPrime(input, MemoryMarshal.AsBytes(lanes[lane][block].Span));
+                    input.Clear();
                 });
             }
             catch
@@ -264,29 +263,39 @@ namespace Konscious.Security.Cryptography
 
         internal byte[] Initialize(byte[] password)
         {
-            // initialize the lanes
-            using var blake2 = new HMACBlake2B(512);
-            using var dataStream = new LittleEndianActiveStream();
+            // H0 = H^(64)(LE32(p) || LE32(T) || LE32(m) || LE32(t) || LE32(v) || LE32(y) || LE32(length(P)) || P ||
+            //     LE32(length(S)) || S || LE32(length(K)) || K || LE32(length(X)) || X)
+            var blake2 = Blake2bHash.Create(64);
+            blake2.Initialize(null);
 
-            dataStream.Expose(DegreeOfParallelism);
-            dataStream.Expose(_tagLine);
-            dataStream.Expose(MemorySize);
-            dataStream.Expose(Iterations);
-            dataStream.Expose((uint)0x13);
-            dataStream.Expose((uint)Type);
-            dataStream.Expose(password.Length);
-            dataStream.Expose(password);
-            dataStream.Expose(Salt?.Length ?? 0);
-            dataStream.Expose(Salt);
-            dataStream.Expose(Secret?.Length ?? 0);
-            dataStream.Expose(Secret);
-            dataStream.Expose(AssociatedData?.Length ?? 0);
-            dataStream.Expose(AssociatedData);
+            UpdateLE32(blake2, DegreeOfParallelism);
+            UpdateLE32(blake2, _tagLine);
+            UpdateLE32(blake2, MemorySize);
+            UpdateLE32(blake2, Iterations);
+            UpdateLE32(blake2, 0x13);
+            UpdateLE32(blake2, Type);
+            UpdateLengthAndData(blake2, password);
+            UpdateLengthAndData(blake2, Salt);
+            UpdateLengthAndData(blake2, Secret);
+            UpdateLengthAndData(blake2, AssociatedData);
 
-            blake2.Initialize();
-            var blockhash = blake2.ComputeHash(dataStream);
-
+            var blockhash = new byte[64];
+            blake2.Final(blockhash);
             return blockhash;
+        }
+
+        private static void UpdateLE32(Blake2bBase blake2, int value)
+        {
+            Span<byte> bytes = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
+            blake2.Update(bytes);
+        }
+
+        private static void UpdateLengthAndData(Blake2bBase blake2, byte[]? data)
+        {
+            UpdateLE32(blake2, data?.Length ?? 0);
+            if (data is not null)
+                blake2.Update(data);
         }
 
         private static int IndexAlpha(bool sameLane, uint pseudoRand, int laneLength, int segmentLength, int pass, int slice, int index)

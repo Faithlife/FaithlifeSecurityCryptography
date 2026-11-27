@@ -4,10 +4,10 @@
     <VersionPrefix>1.1.1</VersionPrefix>
     <Description>An implementation of Blake2 for .NET that integrates with the standard crypto libraries</Description>
     <PackageTags>crypto;cryptography;hash;blake2;blake2b</PackageTags>
-    <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Memory" />
     <PackageReference Include="System.Numerics.Vectors" />
   </ItemGroup>
 </Project>

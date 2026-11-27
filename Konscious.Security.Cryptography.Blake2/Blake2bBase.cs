@@ -59,7 +59,6 @@ namespace Konscious.Security.Cryptography
             }
         }
 
-#if NET
         public void Update(ReadOnlySpan<byte> data)
         {
             while (data.Length > 0)
@@ -83,10 +82,22 @@ namespace Konscious.Security.Cryptography
                 data = data.Slice(nextChunk);
             }
         }
-#endif
 
         public byte[] Final()
         {
+            var result = new byte[_hashSize];
+            Final(result);
+            return result;
+        }
+
+        /// <summary>
+        /// Writes the hash to the first <see cref="ByteSize"/> bytes of <paramref name="destination"/> and clears the state.
+        /// </summary>
+        public void Final(Span<byte> destination)
+        {
+            if (destination.Length < _hashSize)
+                throw new ArgumentException($"Destination must be at least {_hashSize} bytes", nameof(destination));
+
             _t[0] += (ulong)_c;
             if (_t[0] < (ulong)_c)
                 ++_t[1];
@@ -96,15 +107,12 @@ namespace Konscious.Security.Cryptography
             _c = 0;
 
             this.Compress(true);
-            var hashByteSize = _hashSize;
-            byte[] result = new byte[hashByteSize];
-            for (var i = 0; i < hashByteSize; ++i)
+            for (var i = 0; i < _hashSize; ++i)
             {
-                result[i] = (byte)((_h[i >> 3] >> (8 * (i & 7))) & 0xff);
+                destination[i] = (byte)((_h[i >> 3] >> (8 * (i & 7))) & 0xff);
             }
 
             Clear();
-            return result;
         }
 
         /// <summary>

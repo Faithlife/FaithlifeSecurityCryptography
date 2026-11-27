@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 
 namespace Konscious.Security.Cryptography
 {
@@ -61,57 +62,46 @@ namespace Konscious.Security.Cryptography
             ModifiedG(v, i + 17, i + 32, i + 65, i + 112);
         }
 
-        public static void Blake2Prime(Memory<ulong> memory, LittleEndianActiveStream dataStream, int size = -1)
+        /// <summary>
+        /// The variable-length hash function H' from RFC 9106, section 3.3; the output length is the length of <paramref name="output"/>.
+        /// </summary>
+        public static void HPrime(ReadOnlySpan<byte> input, Span<byte> output)
         {
-            using var hashStream = new LittleEndianActiveStream();
+            Span<byte> length = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32LittleEndian(length, output.Length);
 
-            if (size < 0 || size > (memory.Length * 8))
+            if (output.Length <= 64)
             {
-                size = memory.Length * 8;
+                var blake2 = Blake2bHash.Create(output.Length);
+                blake2.Initialize(null);
+                blake2.Update(length);
+                blake2.Update(input);
+                blake2.Final(output);
+                return;
             }
 
-            hashStream.Expose(size);
-            hashStream.Expose(dataStream);
+            // V1 = H^(64)(LE32(T) || A); output the first 32 bytes of each V_i, then all of the last one
+            Span<byte> v = stackalloc byte[64];
+            var first = Blake2bHash.Create(64);
+            first.Initialize(null);
+            first.Update(length);
+            first.Update(input);
+            first.Final(v);
 
-            if (size <= 64)
+            var offset = 0;
+            var remaining = output.Length;
+            while (remaining > 64)
             {
-                using var blake2 = new HMACBlake2B(8 * size);
-                blake2.Initialize();
-                var hash = blake2.ComputeHash(hashStream);
-                memory.Span.Blit(hash.AsSpan().Slice(0, size), 0);
-                Array.Clear(hash, 0, hash.Length);
+                v.Slice(0, 32).CopyTo(output.Slice(offset));
+                offset += 32;
+                remaining -= 32;
+
+                if (remaining > 64)
+                    Blake2bHash.Hash(v, v);
             }
-            else
-            {
-                using var blake2 = new HMACBlake2B(512);
-                blake2.Initialize();
 
-                int offset = 0;
-                var chunk = blake2.ComputeHash(hashStream);
-
-                memory.Span.Blit(chunk.AsSpan().Slice(0, 32), offset); // copy half of the chunk
-                offset += 4;
-                size -= 32;
-
-                while (size > 64)
-                {
-                    blake2.Initialize();
-                    var next = blake2.ComputeHash(chunk);
-                    Array.Clear(chunk, 0, chunk.Length);
-                    chunk = next;
-                    memory.Span.Blit(chunk.AsSpan().Slice(0, 32), offset); // half again
-
-                    offset += 4;
-                    size -= 32;
-                }
-
-                using var lastBlake2 = new HMACBlake2B(size * 8);
-                lastBlake2.Initialize();
-                var last = lastBlake2.ComputeHash(chunk);
-                memory.Span.Blit(last.AsSpan().Slice(0, size), offset); // copy the rest
-                Array.Clear(chunk, 0, chunk.Length);
-                Array.Clear(last, 0, last.Length);
-            }
+            Blake2bHash.Hash(v, output.Slice(offset, remaining));
+            v.Clear();
         }
     }
 }

@@ -69,31 +69,4 @@ namespace ArgonBenchmarks
         //CN -- Quick
         //public IEnumerable<int> IterationValues => Enumerable.Range(1, 2).Select(x => x + (x - 1) * 4);
     }
-    
-    [MemoryDiagnoser, ThreadingDiagnoser]
-    public class BlitMarks
-    {
-        private readonly byte[] _toBlitWithBytes = new byte[64];
-        private readonly byte[] _bytes = new byte[128 * 8 * 1024];
-        private ulong[] _longs = null!;
-
-        private static readonly Random _random = new Random();
-
-        [Benchmark]
-        public void Blit()
-        {
-            for (var i = 1; i < 100_000_000; i++)
-            {
-                _longs.AsSpan().Blit(_toBlitWithBytes);
-            }
-        }
-
-        [IterationSetup]
-        public void IterationSetup()
-        {
-            _random.NextBytes(_bytes);
-            _longs = MemoryMarshal.Cast<byte, ulong>(_bytes).ToArray();
-            _random.NextBytes(_toBlitWithBytes);
-        }
-    }
 }

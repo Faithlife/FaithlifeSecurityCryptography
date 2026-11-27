@@ -2,7 +2,6 @@ namespace Konscious.Security.Cryptography
 {
     using System;
     using System.Diagnostics.CodeAnalysis;
-    using System.Numerics;
     using System.Security.Cryptography;
 
     /// <summary>
@@ -188,13 +187,7 @@ namespace Konscious.Security.Cryptography
             base.Dispose(disposing);
         }
 
-        private Blake2bBase CreateImplementation()
-        {
-            if (Vector.IsHardwareAccelerated)
-                return new Blake2bSimd(_hashSize / 8);
-
-            return new Blake2bNormal(_hashSize / 8);
-        }
+        private Blake2bBase CreateImplementation() => Blake2bHash.Create(_hashSize / 8);
 
         private const int MaxKeySize = 64;
 

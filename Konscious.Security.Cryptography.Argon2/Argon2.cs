@@ -17,12 +17,17 @@ namespace Konscious.Security.Cryptography
         /// </summary>
         /// <param name="password"></param>
         public Argon2(byte[] password)
+            : this((password ?? throw new ArgumentException("Argon2 needs a password set", nameof(password))).AsSpan())
         {
-            if (password == null || password.Length == 0)
+        }
+
+        private protected Argon2(ReadOnlySpan<byte> password)
+        {
+            if (password.Length == 0)
                 throw new ArgumentException("Argon2 needs a password set", nameof(password));
 
-            // copy the password so that the caller can clear their array; the copy is cleared by Dispose
-            _password = (byte[])password.Clone();
+            // copy the password so that the caller can clear theirs; the copy is cleared by Dispose
+            _password = password.ToArray();
         }
 
         /// <summary>
