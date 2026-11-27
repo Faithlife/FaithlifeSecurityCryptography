@@ -87,10 +87,13 @@ namespace Konscious.Security.Cryptography
             Assert.Throws<InvalidOperationException>(() => argon2.GetBytes(32));
         }
 
-        [Fact]
-        public void SixteenGiBPerLaneIsNotSupported()
+        [Theory]
+        [InlineData(1)]
+        [InlineData(4)]
+        public void SixteenGiBIsNotSupported(int lanes)
         {
             using var argon2 = Create();
+            argon2.DegreeOfParallelism = lanes;
             argon2.MemorySize = 16 * 1024 * 1024;
             Assert.Throws<NotSupportedException>(() => argon2.GetBytes(32));
         }

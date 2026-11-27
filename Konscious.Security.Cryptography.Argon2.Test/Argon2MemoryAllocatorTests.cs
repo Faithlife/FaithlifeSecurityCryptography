@@ -80,8 +80,8 @@ namespace Konscious.Security.Cryptography
         }
 
         /// <summary>
-        /// Fails a chosen Rent call to exercise the InitializeLanes failure path, and counts how many buffers were
-        /// successfully rented versus returned so a test can assert none leaked.
+        /// Fails a chosen Rent call, and counts how many buffers were successfully rented versus returned so a test
+        /// can assert none leaked.
         /// </summary>
         private sealed class ThrowOnNthRentAllocator : IArgon2MemoryAllocator
         {
@@ -151,7 +151,7 @@ namespace Konscious.Security.Cryptography
 
             Assert.Equal(expected, pooled);                 // identical output regardless of allocator
             Assert.Equal(pool.RentCount, pool.ReturnCount); // every rented buffer was returned
-            Assert.True(pool.RentCount >= 2);               // at least one buffer per lane (DegreeOfParallelism)
+            Assert.Equal(1, pool.RentCount);                 // one buffer per hash, shared by all lanes
         }
 
         [Fact]
@@ -187,22 +187,42 @@ namespace Konscious.Security.Cryptography
                 p.GetBytes(32);
             }
 
-            Assert.True(recorder.ReturnedZeroed.Count >= 2);         // at least one buffer per lane
+            Assert.Single(recorder.ReturnedZeroed);                  // one buffer per hash
             Assert.All(recorder.ReturnedZeroed, wasZeroed => Assert.True(wasZeroed));
         }
 
         [Fact]
-        public void RentedBuffersAreReturnedWhenALaneRentThrows()
+        public void RentFailureIsPropagated()
         {
             var password = Encoding.UTF8.GetBytes("correct horse battery staple");
-            var alloc = new ThrowOnNthRentAllocator(throwOn: 2); // succeed for lane 0, fail renting lane 1
+            var alloc = new ThrowOnNthRentAllocator(throwOn: 1);
 
             using var hasher = NewHasher(password, alloc);
 
             Assert.Throws<OutOfMemoryException>(() => hasher.GetBytes(32));
+            Assert.Equal(0, alloc.SuccessfulRents);
+            Assert.Equal(0, alloc.ReturnCount);
+        }
 
-            Assert.Equal(1, alloc.SuccessfulRents);                 // lane 0 was rented before lane 1 threw
-            Assert.Equal(alloc.SuccessfulRents, alloc.ReturnCount); // and it was returned, not leaked
+        [Fact]
+        public void TooSmallBufferIsRejectedAndReturned()
+        {
+            var password = Encoding.UTF8.GetBytes("correct horse battery staple");
+            var alloc = new TooSmallAllocator();
+
+            using var hasher = NewHasher(password, alloc);
+
+            Assert.Throws<InvalidOperationException>(() => hasher.GetBytes(32));
+            Assert.Equal(1, alloc.ReturnCount);
+        }
+
+        private sealed class TooSmallAllocator : IArgon2MemoryAllocator
+        {
+            public int ReturnCount { get; private set; }
+
+            public ulong[] Rent(int minimumLength) => new ulong[minimumLength - 1];
+
+            public void Return(ulong[] buffer) => ReturnCount++;
         }
     }
 }

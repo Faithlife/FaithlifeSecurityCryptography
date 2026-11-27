@@ -49,7 +49,7 @@ namespace Konscious.Security.Cryptography
             inputBlock[0] = (ulong)pass;
             inputBlock[1] = (ulong)lane;
             inputBlock[2] = (ulong)slice;
-            inputBlock[3] = (ulong)MemorySize;
+            inputBlock[3] = (ulong)MemoryBlocks;
             inputBlock[4] = (ulong)Iterations;
             inputBlock[5] = (ulong)Type;
 

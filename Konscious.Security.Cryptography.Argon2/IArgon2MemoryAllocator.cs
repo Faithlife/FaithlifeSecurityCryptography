@@ -11,9 +11,9 @@ namespace Konscious.Security.Cryptography
     /// </summary>
     /// <remarks>
     /// Implementations must be safe for concurrent use. A single allocator is typically shared across many hashes
-    /// running in parallel, and Argon2 calls <see cref="Rent"/> once per lane and <see cref="Return"/> from a
+    /// running in parallel. Argon2 calls <see cref="Rent"/> once per hash and <see cref="Return"/> from a
     /// <c>finally</c> without synchronizing itself, so an unsynchronized pool could hand the same buffer to two
-    /// lanes and corrupt the output.
+    /// hashes and corrupt the output.
     /// </remarks>
     public interface IArgon2MemoryAllocator
     {

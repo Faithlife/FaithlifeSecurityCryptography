@@ -2,16 +2,14 @@ namespace Konscious.Security.Cryptography
 {
     using System;
 
-    internal class Argon2Lane : IDisposable
+    /// <summary>
+    /// A lane of Argon2 blocks: a view of part of the working memory.
+    /// </summary>
+    internal sealed class Argon2Lane
     {
-        public Argon2Lane(int blockCount, IArgon2MemoryAllocator allocator)
+        public Argon2Lane(Memory<ulong> memory, int blockCount)
         {
-            _allocator = allocator;
-            var length = 128 * blockCount;
-
-            // The rented memory need not be zeroed: the first pass overwrites every block before it is read.
-            _rented = allocator.Rent(length);
-            _memory = new Memory<ulong>(_rented, 0, length);
+            _memory = memory.Slice(0, 128 * blockCount);
             BlockCount = blockCount;
         }
 
@@ -24,27 +22,12 @@ namespace Konscious.Security.Cryptography
                     throw new ArgumentOutOfRangeException(nameof(index));
                 }
 
-                return _memory.Slice(128*index, 128);
+                return _memory.Slice(128 * index, 128);
             }
         }
 
         public int BlockCount { get; }
 
-        public void Dispose()
-        {
-            var rented = _rented;
-            if (rented != null)
-            {
-                _rented = null;
-
-                // Clear the working memory before handing it back, because it holds password-derived state.
-                Array.Clear(rented, 0, 128 * BlockCount);
-                _allocator.Return(rented);
-            }
-        }
-
-        private readonly IArgon2MemoryAllocator _allocator;
-        private ulong[]? _rented;
         private readonly Memory<ulong> _memory;
     }
 }

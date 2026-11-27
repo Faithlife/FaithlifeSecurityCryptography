@@ -30,29 +30,46 @@ namespace Konscious.Security.Cryptography
 
         public IArgon2MemoryAllocator MemoryAllocator { get; set; } = DefaultArgon2MemoryAllocator.Instance;
 
+        /// <summary>
+        /// The number of blocks in each segment; each lane has four segments (RFC 9106, section 3.2).
+        /// </summary>
+        public int SegmentLength => MemorySize / (4 * DegreeOfParallelism);
+
+        /// <summary>
+        /// The number of blocks in each lane (q).
+        /// </summary>
+        public int BlocksPerLane => SegmentLength * 4;
+
+        /// <summary>
+        /// The number of blocks used (m'), which is <see cref="MemorySize"/> rounded down to a multiple of 4 * <see cref="DegreeOfParallelism"/>.
+        /// </summary>
+        public int MemoryBlocks => BlocksPerLane * DegreeOfParallelism;
+
         // private stuff starts here
         internal byte[] Hash(byte[] password)
         {
-            var lanes = InitializeLanes(password);
+            var blocksPerLane = BlocksPerLane;
+            if (blocksPerLane < 4)
+                throw new InvalidOperationException($"Memory should be enough to provide at least 4 blocks per {nameof(DegreeOfParallelism)}");
+
+            // all lanes share one working buffer
+            var allocator = MemoryAllocator ?? DefaultArgon2MemoryAllocator.Instance;
+            var length = 128 * blocksPerLane * DegreeOfParallelism;
+            var memory = allocator.Rent(length);
             try
             {
+                if (memory.Length < length)
+                    throw new InvalidOperationException($"{nameof(IArgon2MemoryAllocator)}.{nameof(IArgon2MemoryAllocator.Rent)} returned a buffer that is too small");
+
+                var lanes = CreateLanes(memory, blocksPerLane);
+                FillFirstBlocks(lanes, password);
                 return FillAndFinalize(lanes);
             }
             finally
             {
-                // Return the lane buffers to the allocator. This is a no-op for the default allocator (the GC
-                // reclaims them); a pooling allocator recycles them so the next hash reuses the same memory.
-                ReturnLanes(lanes);
-            }
-        }
-
-        // Return every lane's working buffer to the allocator. Safe to call with a partially populated array
-        // (unset entries are null) as long as no lane initialization work is still running.
-        private static void ReturnLanes(Argon2Lane[] lanes)
-        {
-            foreach (var lane in lanes)
-            {
-                lane?.Dispose();
+                // clear the working memory before returning it, because it holds password-derived state
+                Array.Clear(memory, 0, Math.Min(length, memory.Length));
+                allocator.Return(memory);
             }
         }
 
@@ -199,54 +216,21 @@ namespace Konscious.Security.Cryptography
 
         internal abstract IArgon2PseudoRands GenerateState(Argon2Lane[] lanes, int segmentLength, int pass, int lane, int slice);
 
-        internal Argon2Lane[] InitializeLanes(byte[] password)
+        private Argon2Lane[] CreateLanes(ulong[] memory, int blocksPerLane)
+        {
+            var lanes = new Argon2Lane[DegreeOfParallelism];
+            var laneLength = 128 * blocksPerLane;
+            for (var i = 0; i < lanes.Length; ++i)
+                lanes[i] = new Argon2Lane(memory.AsMemory(i * laneLength, laneLength), blocksPerLane);
+            return lanes;
+        }
+
+        // Computes H0 and fills the first two blocks of each lane from it.
+        private void FillFirstBlocks(Argon2Lane[] lanes, byte[] password)
         {
             var blockHash = Initialize(password);
             try
             {
-                return InitializeLanesFromHash(blockHash);
-            }
-            finally
-            {
-                // H0 lets an attacker check a password guess without doing the memory-hard work
-                Array.Clear(blockHash, 0, blockHash.Length);
-            }
-        }
-
-        private Argon2Lane[] InitializeLanesFromHash(byte[] blockHash)
-        {
-            var lanes = new Argon2Lane[DegreeOfParallelism];
-
-            // adjust memory size if needed so that each segment has
-            // an even size
-            var segmentLength = MemorySize / (lanes.Length * 4);
-            MemorySize = segmentLength * 4 * lanes.Length;
-            var blocksPerLane = MemorySize / lanes.Length;
-
-            if (blocksPerLane < 4)
-            {
-                throw new InvalidOperationException($"Memory should be enough to provide at least 4 blocks per {nameof(DegreeOfParallelism)}");
-            }
-
-            // Rent all lane buffers first. If renting one throws (e.g. OutOfMemoryException, or a bounded pooling
-            // allocator that refuses further buffers), return the buffers already rented so the pool does not
-            // leak them. No initialization work is running yet, so disposing here is safe.
-            try
-            {
-                for (var i = 0; i < lanes.Length; ++i)
-                {
-                    lanes[i] = new Argon2Lane(blocksPerLane, MemoryAllocator ?? DefaultArgon2MemoryAllocator.Instance);
-                }
-            }
-            catch
-            {
-                ReturnLanes(lanes);
-                throw;
-            }
-
-            try
-            {
-                // fill the first two blocks of each lane
                 RunInParallel(lanes.Length * 2, n =>
                 {
                     var lane = n / 2;
@@ -262,14 +246,18 @@ namespace Konscious.Security.Cryptography
                     input.Clear();
                 });
             }
-            catch
+            finally
             {
-                // RunInParallel returns only once every work item has finished, so no worker is still touching a
-                // lane buffer here; returning them to the allocator is safe.
-                ReturnLanes(lanes);
-                throw;
+                // H0 lets an attacker check a password guess without doing the memory-hard work
+                Array.Clear(blockHash, 0, blockHash.Length);
             }
+        }
 
+        // For tests: returns lanes whose first two blocks are filled.
+        internal Argon2Lane[] InitializeLanes(byte[] password)
+        {
+            var lanes = CreateLanes(new ulong[128 * MemoryBlocks], BlocksPerLane);
+            FillFirstBlocks(lanes, password);
             return lanes;
         }
 

@@ -170,8 +170,8 @@ namespace Konscious.Security.Cryptography
             if (MemorySize / 8 < DegreeOfParallelism)
                 throw new InvalidOperationException("Argon2 requires at least 8 KiB of memory per lane (MemorySize >= 8 * DegreeOfParallelism)");
 
-            if (MemorySize / DegreeOfParallelism > MaxBlocksPerLane)
-                throw new NotSupportedException($"Current implementation of Argon2 supports at most {MaxBlocksPerLane} KiB of memory per lane (MemorySize / DegreeOfParallelism)");
+            if (MemorySize > MaxMemorySize)
+                throw new NotSupportedException($"Current implementation of Argon2 supports at most {MaxMemorySize} KiB of memory (MemorySize)");
         }
 
         private const int MinTagLength = 4;
@@ -179,8 +179,8 @@ namespace Konscious.Security.Cryptography
         private const int MinSaltLength = 8;
         private const int MaxDegreeOfParallelism = (1 << 24) - 1;
 
-        // each lane is stored in a single ulong[] of 128 * blocks elements
-        private const int MaxBlocksPerLane = int.MaxValue / 128;
+        // the working memory is a single ulong[] of 128 * blocks elements
+        private const int MaxMemorySize = int.MaxValue / 128;
 
         private readonly byte[] _password;
         private byte[]? _salt;
