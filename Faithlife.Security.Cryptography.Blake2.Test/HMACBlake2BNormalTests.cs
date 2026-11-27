@@ -1,4 +1,4 @@
-namespace Konscious.Security.Cryptography.Test
+namespace Faithlife.Security.Cryptography.Test
 {
     using System;
     using System.Text;

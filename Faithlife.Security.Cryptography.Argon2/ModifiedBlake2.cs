@@ -2,7 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 
-namespace Konscious.Security.Cryptography
+namespace Faithlife.Security.Cryptography
 {
     internal static class ModifiedBlake2
     {

@@ -1,4 +1,4 @@
-namespace Konscious.Security.Cryptography
+namespace Faithlife.Security.Cryptography
 {
     /// <summary>
     /// The default <see cref="IArgon2MemoryAllocator"/>: it allocates a fresh array for each rent and

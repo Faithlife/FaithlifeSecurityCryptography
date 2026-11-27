@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace Konscious.Security.Cryptography
+namespace Faithlife.Security.Cryptography
 {
     using System.Text;
     using System.Threading.Tasks;

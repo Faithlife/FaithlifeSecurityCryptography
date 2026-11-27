@@ -1,5 +1,5 @@
 using System;
-namespace Konscious.Security.Cryptography
+namespace Faithlife.Security.Cryptography
 {
     internal class Blake2bNormal : Blake2bBase
     {

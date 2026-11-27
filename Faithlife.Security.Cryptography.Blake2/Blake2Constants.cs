@@ -1,4 +1,4 @@
-namespace Konscious.Security.Cryptography
+namespace Faithlife.Security.Cryptography
 {
     internal static class Blake2Constants
     {

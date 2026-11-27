@@ -5,7 +5,7 @@ using System.Text;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Running;
-using Konscious.Security.Cryptography;
+using Faithlife.Security.Cryptography;
 using Org.BouncyCastle.Crypto.Generators;
 using BouncyCastleArgon2Parameters = Org.BouncyCastle.Crypto.Parameters.Argon2Parameters;
 using FastArgon2 = Argon2DotnetFast.Argon2;
@@ -46,7 +46,7 @@ namespace ArgonBenchmarks
 
             // all implementations must agree before they're compared
             var expected = BouncyCastle();
-            if (!Konscious().SequenceEqual(expected) || !FastOneShot().SequenceEqual(expected) || !FastReusable().SequenceEqual(expected))
+            if (!Faithlife().SequenceEqual(expected) || !FastOneShot().SequenceEqual(expected) || !FastReusable().SequenceEqual(expected))
                 throw new InvalidOperationException($"Argon2id implementations disagree for {Parameters}");
         }
 
@@ -54,7 +54,7 @@ namespace ArgonBenchmarks
         public void GlobalCleanup() => _fastHasher?.Dispose();
 
         [Benchmark(Baseline = true)]
-        public byte[] Konscious() => Argon2id.DeriveKey(s_password, s_salt, _iterations, _memorySize, _parallelism, OutputLength);
+        public byte[] Faithlife() => Argon2id.DeriveKey(s_password, s_salt, _iterations, _memorySize, _parallelism, OutputLength);
 
         [Benchmark]
         public byte[] FastOneShot() => FastArgon2.Hash(_fastParameters, s_password, s_salt);

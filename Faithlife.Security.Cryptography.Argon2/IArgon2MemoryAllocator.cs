@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace Konscious.Security.Cryptography
+namespace Faithlife.Security.Cryptography
 {
     /// <summary>
     /// Supplies the large working buffers Argon2 needs while hashing. By default Argon2 allocates a fresh array

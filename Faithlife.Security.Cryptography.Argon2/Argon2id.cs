@@ -1,4 +1,4 @@
-﻿namespace Konscious.Security.Cryptography
+﻿namespace Faithlife.Security.Cryptography
 {
     using System;
 

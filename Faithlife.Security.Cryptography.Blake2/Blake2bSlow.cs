@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 
-namespace Konscious.Security.Cryptography
+namespace Faithlife.Security.Cryptography
 {
     internal class Blake2bSlow : Blake2bBase
     {

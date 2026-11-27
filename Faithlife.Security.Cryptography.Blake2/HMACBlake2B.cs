@@ -1,4 +1,4 @@
-namespace Konscious.Security.Cryptography
+namespace Faithlife.Security.Cryptography
 {
     using System;
     using System.Diagnostics.CodeAnalysis;
@@ -15,7 +15,7 @@ namespace Konscious.Security.Cryptography
         /// <param name="hashSize">the hash size in bits</param>
         public HMACBlake2B(int hashSize)
         {
-            HashName = "Konscious.Security.Cryptography.HMACBlake2B";
+            HashName = "Faithlife.Security.Cryptography.HMACBlake2B";
 
             if ((hashSize % 8) > 0)
             {
