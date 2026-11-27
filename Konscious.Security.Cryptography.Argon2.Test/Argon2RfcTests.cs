@@ -29,6 +29,32 @@ namespace Konscious.Security.Cryptography
             Assert.Equal(expected, ToHex(await argon2.GetBytesAsync(32)));
         }
 
+        [Theory]
+        [InlineData("d", "512b391b6f1162975371d30919734294f868e3be3984f3c1a13a4db9fabe4acb")]
+        [InlineData("i", "c814d9d1dc7f37aa13f0d77f2494bda1c8de6b016dd388d29952a4c4672b6ce8")]
+        [InlineData("id", "0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659")]
+        public void MatchesRfcWhenAllocatorReturnsDirtyMemory(string type, string expected)
+        {
+            using var argon2 = Create(type);
+            argon2.MemoryAllocator = new DirtyAllocator();
+            Assert.Equal(expected, ToHex(argon2.GetBytes(32)));
+        }
+
+        private sealed class DirtyAllocator : IArgon2MemoryAllocator
+        {
+            public ulong[] Rent(int minimumLength)
+            {
+                var buffer = new ulong[minimumLength];
+                for (var i = 0; i < buffer.Length; i++)
+                    buffer[i] = 0xDEADBEEFDEADBEEFUL;
+                return buffer;
+            }
+
+            public void Return(ulong[] buffer)
+            {
+            }
+        }
+
         private static Argon2 Create(string type)
         {
             var password = Fill(32, 0x01);

@@ -9,7 +9,7 @@ namespace Konscious.Security.Cryptography
     public class Argon2MemoryAllocatorTests
     {
         /// <summary>
-        /// A minimal pooling allocator: it reuses returned buffers, zeroes them (honoring the Rent contract),
+        /// A minimal pooling allocator: it reuses returned buffers
         /// and records activity so tests can assert buffers are balanced and actually reused.
         /// </summary>
         private sealed class PoolingAllocator : IArgon2MemoryAllocator
@@ -36,7 +36,6 @@ namespace Konscious.Security.Cryptography
                     var buf = _free.Pop();
                     if (buf.Length >= minimumLength)
                     {
-                        Array.Clear(buf, 0, buf.Length); // Rent must return zeroed memory
                         return buf;
                     }
                 }

@@ -59,11 +59,9 @@ namespace Konscious.Security.Cryptography
                 if (ival == 0)
                 {
                     inputBlock[6]++;
-                    tmpBlock.Fill(0);
-                    addressBlock.Fill(0);
 
-                    Compress(tmpBlock, inputBlock, _zeroBlock.Span);
-                    Compress(addressBlock, tmpBlock, _zeroBlock.Span);
+                    Compress(tmpBlock, inputBlock, _zeroBlock.Span, withXor: false);
+                    Compress(addressBlock, tmpBlock, _zeroBlock.Span, withXor: false);
                 }
 
                 rands[i] = addressBlock[ival];

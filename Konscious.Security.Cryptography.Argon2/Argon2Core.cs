@@ -91,7 +91,8 @@ namespace Konscious.Security.Cryptography
                             var refBlock = lanes[refLane][refIndex].Span;
                             var curBlock = lane[curOffset].Span;
 
-                            Compress(curBlock, refBlock, lanes[prevLane][prevOffset].Span);
+                            // Argon2 1.3: the first pass overwrites each block; later passes XOR into it
+                            Compress(curBlock, refBlock, lanes[prevLane][prevOffset].Span, withXor: i != 0);
                             prevOffset = curOffset;
                         }
                     }));
@@ -145,13 +146,13 @@ namespace Konscious.Security.Cryptography
             return result;
         }
 
-        internal unsafe static void Compress(Span<ulong> dest, Span<ulong> refb, Span<ulong> prev)
+        internal unsafe static void Compress(Span<ulong> dest, Span<ulong> refb, Span<ulong> prev, bool withXor)
         {
             var tmpblock = stackalloc ulong[dest.Length];
             for (var n = 0; n < 128; ++n)
             {
                 tmpblock[n] = refb[n] ^ prev[n];
-                dest[n] ^= tmpblock[n];
+                dest[n] = withXor ? dest[n] ^ tmpblock[n] : tmpblock[n];
             }
 
             for (var i = 0; i < 8; ++i)

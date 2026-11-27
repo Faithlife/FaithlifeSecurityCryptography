@@ -9,10 +9,7 @@ namespace Konscious.Security.Cryptography
             _allocator = allocator;
             var length = 128 * blockCount;
 
-            // The allocator contract requires Rent to return zeroed memory: Argon2's first pass XORs into each
-            // block (dest ^= ...), so a non-zeroed starting buffer would corrupt the hash. The default allocator
-            // hands back a fresh (zeroed) array, and Dispose zeroes reused buffers before returning them, so a
-            // pooling allocator can recycle the same memory without clearing it itself.
+            // The rented memory need not be zeroed: the first pass overwrites every block before it is read.
             _rented = allocator.Rent(length);
             _memory = new Memory<ulong>(_rented, 0, length);
             BlockCount = blockCount;
@@ -40,9 +37,7 @@ namespace Konscious.Security.Cryptography
             {
                 _rented = null;
 
-                // Clear the working memory before handing it back. It holds password-derived state, so zeroing
-                // wipes that material promptly, and it lets any allocator (including a pool) satisfy the
-                // "Rent returns zeroed" contract without clearing again.
+                // Clear the working memory before handing it back, because it holds password-derived state.
                 Array.Clear(rented, 0, 128 * BlockCount);
                 _allocator.Return(rented);
             }

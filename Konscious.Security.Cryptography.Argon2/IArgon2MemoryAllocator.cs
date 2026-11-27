@@ -22,9 +22,8 @@ namespace Konscious.Security.Cryptography
         /// buffer may be larger; Argon2 uses only the first <paramref name="minimumLength"/> elements.
         /// </summary>
         /// <remarks>
-        /// The returned memory MUST be zeroed. Argon2's first pass XORs into each block (<c>dest ^= ...</c>), so a
-        /// non-zeroed buffer would corrupt the hash. Buffers are cleared before being handed to <see cref="Return"/>,
-        /// so a pool may recycle a returned buffer as-is; the default allocator returns a fresh (already zeroed) array.
+        /// The returned memory does not need to be zeroed; Argon2 overwrites every block before reading it.
+        /// Buffers are cleared before being handed to <see cref="Return"/>, because they hold password-derived data.
         /// </remarks>
         /// <param name="minimumLength">The minimum number of <see cref="ulong"/> elements required.</param>
         ulong[] Rent(int minimumLength);

@@ -154,7 +154,8 @@ namespace Konscious.Security.Cryptography.Test
             Argon2Core.Compress(
                 nextblock.AsSpan(),
                 refblock.AsSpan(),
-                prev.AsSpan());
+                prev.AsSpan(),
+                withXor: true);
 
             Assert.Equal(expected, nextblock);
         }
@@ -210,7 +211,8 @@ namespace Konscious.Security.Cryptography.Test
             Argon2Core.Compress(
                 nextblock.AsSpan(),
                 refblock.AsSpan(),
-                prev.AsSpan());
+                prev.AsSpan(),
+                withXor: false);
 
             Assert.Equal(expected, nextblock);
         }

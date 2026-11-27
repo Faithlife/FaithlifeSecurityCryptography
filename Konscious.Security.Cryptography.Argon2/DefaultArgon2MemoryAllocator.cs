@@ -1,7 +1,7 @@
 namespace Konscious.Security.Cryptography
 {
     /// <summary>
-    /// The default <see cref="IArgon2MemoryAllocator"/>: it allocates a fresh (zeroed) array for each rent and
+    /// The default <see cref="IArgon2MemoryAllocator"/>: it allocates a fresh array for each rent and
     /// lets the garbage collector reclaim it on return. This preserves Argon2's original allocation behavior and
     /// is used unless the caller opts in to a custom (e.g. pooling) allocator via <see cref="Argon2.MemoryAllocator"/>.
     /// </summary>
@@ -15,7 +15,6 @@ namespace Konscious.Security.Cryptography
         /// <inheritdoc />
         public ulong[] Rent(int minimumLength)
         {
-            // A freshly allocated array is already zeroed, satisfying the Rent contract.
             return new ulong[minimumLength];
         }
 
