@@ -18,7 +18,7 @@ namespace Konscious.Security.Cryptography
 
             public ulong PseudoRand(int segment, int prevLane, int prevOffset)
             {
-                return _lanes[prevLane][prevOffset].Span[0];
+                return _lanes[prevLane][prevOffset][0];
             }
         }
 

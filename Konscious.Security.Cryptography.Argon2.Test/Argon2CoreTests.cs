@@ -272,10 +272,10 @@ namespace Konscious.Security.Cryptography
             };
 
             var actual = subject.InitializeLanes(Encoding.UTF8.GetBytes("P@ssw0rd!$"));
-            Assert.Equal(expected00, actual[0][0].Span.ToArray());
-            Assert.Equal(expected01, actual[0][1].Span.ToArray());
-            Assert.Equal(expected10, actual[1][0].Span.ToArray());
-            Assert.Equal(expected11, actual[1][1].Span.ToArray());
+            Assert.Equal(expected00, actual[0][0].ToArray());
+            Assert.Equal(expected01, actual[0][1].ToArray());
+            Assert.Equal(expected10, actual[1][0].ToArray());
+            Assert.Equal(expected11, actual[1][1].ToArray());
         }
 
         [Fact]

@@ -138,22 +138,22 @@ namespace Konscious.Security.Cryptography
                 }
 
                 var refIndex = IndexAlpha(l == refLane, (uint)pseudoRand, lane.BlockCount, segmentLength, pass, slice, c);
-                var refBlock = lanes[refLane][refIndex].Span;
-                var curBlock = lane[curOffset].Span;
+                var refBlock = lanes[refLane][refIndex];
+                var curBlock = lane[curOffset];
 
                 // Argon2 1.3: the first pass overwrites each block; later passes XOR into it
-                Compress(curBlock, refBlock, lanes[prevLane][prevOffset].Span, withXor: pass != 0);
+                Compress(curBlock, refBlock, lanes[prevLane][prevOffset], withXor: pass != 0);
                 prevOffset = curOffset;
             }
         }
 
         private static void XorLanes(Argon2Lane[] lanes)
         {
-            var data = lanes[0][lanes[0].BlockCount - 1].Span;
+            var data = lanes[0][lanes[0].BlockCount - 1];
 
             foreach (var lane in lanes.Skip(1))
             {
-                var block = lane[lane.BlockCount - 1].Span;
+                var block = lane[lane.BlockCount - 1];
 
                 for (var b = 0; b < 128; ++b)
                 {
@@ -178,7 +178,7 @@ namespace Konscious.Security.Cryptography
         {
             XorLanes(lanes);
 
-            var finalBlock = MemoryMarshal.AsBytes(lanes[0][lanes[0].BlockCount - 1].Span);
+            var finalBlock = MemoryMarshal.AsBytes(lanes[0][lanes[0].BlockCount - 1]);
             var result = new byte[_tagLine];
             ModifiedBlake2.HPrime(finalBlock, result);
             return result;
@@ -221,7 +221,7 @@ namespace Konscious.Security.Cryptography
             var lanes = new Argon2Lane[DegreeOfParallelism];
             var laneLength = 128 * blocksPerLane;
             for (var i = 0; i < lanes.Length; ++i)
-                lanes[i] = new Argon2Lane(memory.AsMemory(i * laneLength, laneLength), blocksPerLane);
+                lanes[i] = new Argon2Lane(memory, i * laneLength, blocksPerLane);
             return lanes;
         }
 
@@ -242,7 +242,7 @@ namespace Konscious.Security.Cryptography
                     BinaryPrimitives.WriteInt32LittleEndian(input.Slice(blockHash.Length), block);
                     BinaryPrimitives.WriteInt32LittleEndian(input.Slice(blockHash.Length + 4), lane);
 
-                    ModifiedBlake2.HPrime(input, MemoryMarshal.AsBytes(lanes[lane][block].Span));
+                    ModifiedBlake2.HPrime(input, MemoryMarshal.AsBytes(lanes[lane][block]));
                     input.Clear();
                 });
             }

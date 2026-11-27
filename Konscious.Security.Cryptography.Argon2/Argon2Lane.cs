@@ -7,27 +7,32 @@ namespace Konscious.Security.Cryptography
     /// </summary>
     internal sealed class Argon2Lane
     {
-        public Argon2Lane(Memory<ulong> memory, int blockCount)
+        public Argon2Lane(ulong[] memory, int offset, int blockCount)
         {
-            _memory = memory.Slice(0, 128 * blockCount);
+            if (offset < 0 || blockCount < 0 || (long)offset + 128L * blockCount > memory.Length)
+                throw new ArgumentOutOfRangeException(nameof(blockCount));
+
+            _memory = memory;
+            _offset = offset;
             BlockCount = blockCount;
         }
 
-        public Memory<ulong> this[int index]
+        public Span<ulong> this[int index]
         {
             get
             {
-                if (index < 0 || index >= BlockCount)
+                if ((uint)index >= (uint)BlockCount)
                 {
                     throw new ArgumentOutOfRangeException(nameof(index));
                 }
 
-                return _memory.Slice(128 * index, 128);
+                return new Span<ulong>(_memory, _offset + 128 * index, 128);
             }
         }
 
         public int BlockCount { get; }
 
-        private readonly Memory<ulong> _memory;
+        private readonly ulong[] _memory;
+        private readonly int _offset;
     }
 }
