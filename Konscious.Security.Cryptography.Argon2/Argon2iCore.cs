@@ -7,21 +7,42 @@ namespace Konscious.Security.Cryptography
     /// </summary>
     internal class Argon2iCore : Argon2Core
     {
-        private readonly static Memory<ulong> _zeroBlock = new Memory<ulong>(new ulong[128]);
+        private readonly static ulong[] _zeroBlock = new ulong[128];
 
-        internal class PseudoRands : IArgon2PseudoRands
+        /// <summary>
+        /// Generates the data-independent pseudo-random values 128 at a time (one address block), as they are used.
+        /// </summary>
+        internal sealed class PseudoRands : IArgon2PseudoRands
         {
-            private readonly ulong[] _rands;
-
-            public PseudoRands(ulong[] rands)
+            public PseudoRands(int pass, int lane, int slice, int memoryBlocks, int iterations, int type)
             {
-                _rands = rands;
+                _input[0] = (ulong)pass;
+                _input[1] = (ulong)lane;
+                _input[2] = (ulong)slice;
+                _input[3] = (ulong)memoryBlocks;
+                _input[4] = (ulong)iterations;
+                _input[5] = (ulong)type;
             }
 
             public ulong PseudoRand(int segment, int prevLane, int prevOffset)
             {
-                return _rands[segment];
+                var chunk = segment / 128;
+                if (chunk != _chunk)
+                {
+                    // address block k uses counter k + 1: G(0, G(0, input))
+                    _chunk = chunk;
+                    _input[6] = (ulong)(chunk + 1);
+                    Compress(_tmp, _input, _zeroBlock, withXor: false);
+                    Compress(_addresses, _tmp, _zeroBlock, withXor: false);
+                }
+
+                return _addresses[segment % 128];
             }
+
+            private readonly ulong[] _input = new ulong[128];
+            private readonly ulong[] _tmp = new ulong[128];
+            private readonly ulong[] _addresses = new ulong[128];
+            private int _chunk = -1;
         }
 
         public Argon2iCore(int hashSize)
@@ -37,37 +58,7 @@ namespace Konscious.Security.Cryptography
             }
         }
 
-        internal override IArgon2PseudoRands GenerateState(Argon2Lane[] lanes, int segmentLength, int pass, int lane, int slice)
-        {
-            var rands = new ulong[segmentLength];
-
-            var ulongRaw = new Memory<ulong>(new ulong[384]);
-            var inputBlock = ulongRaw.Slice(0,128).Span;
-            var addressBlock = ulongRaw.Slice(128,128).Span;
-            var tmpBlock = ulongRaw.Slice(256,128).Span;
-
-            inputBlock[0] = (ulong)pass;
-            inputBlock[1] = (ulong)lane;
-            inputBlock[2] = (ulong)slice;
-            inputBlock[3] = (ulong)MemoryBlocks;
-            inputBlock[4] = (ulong)Iterations;
-            inputBlock[5] = (ulong)Type;
-
-            for (var i = 0; i < segmentLength; i++)
-            {
-                var ival = i % 128;
-                if (ival == 0)
-                {
-                    inputBlock[6]++;
-
-                    Compress(tmpBlock, inputBlock, _zeroBlock.Span, withXor: false);
-                    Compress(addressBlock, tmpBlock, _zeroBlock.Span, withXor: false);
-                }
-
-                rands[i] = addressBlock[ival];
-            }
-
-            return new PseudoRands(rands);
-        }
+        internal override IArgon2PseudoRands GenerateState(Argon2Lane[] lanes, int segmentLength, int pass, int lane, int slice) =>
+            new PseudoRands(pass, lane, slice, MemoryBlocks, Iterations, Type);
     }
 }
