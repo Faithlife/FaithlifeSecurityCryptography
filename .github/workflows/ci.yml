@@ -29,6 +29,13 @@ jobs:
     steps:
     - name: Check out code
       uses: actions/checkout@v6
+    - name: Configure NuGet cache paths
+      if: ${{ runner.os == 'Windows' && runner.environment == 'github-hosted' }}
+      shell: pwsh
+      run: |
+        # keep NuGet I/O on the temporary disk rather than the system drive to improve restore performance
+        "NUGET_PACKAGES=$env:RUNNER_TEMP\nuget\packages" >> $env:GITHUB_ENV
+        "NUGET_HTTP_CACHE_PATH=$env:RUNNER_TEMP\nuget\http-cache" >> $env:GITHUB_ENV
     - name: Install .NET
       uses: actions/setup-dotnet@v5
       with:
