@@ -15,7 +15,7 @@ namespace Konscious.Security.Cryptography
     {
         public static bool IsSupported => Avx2.IsSupported;
 
-        public static void Compress(Span<ulong> dest, ReadOnlySpan<ulong> refBlock, ReadOnlySpan<ulong> prevBlock, bool withXor)
+        public static unsafe void Compress(Span<ulong> dest, ReadOnlySpan<ulong> refBlock, ReadOnlySpan<ulong> prevBlock, bool withXor)
         {
             Span<ulong> state = stackalloc ulong[128];
             Span<Vector256<ulong>> stateVectors = MemoryMarshal.Cast<ulong, Vector256<ulong>>(state);
@@ -25,19 +25,30 @@ namespace Konscious.Security.Cryptography
             ref Vector256<ulong> refPrev = ref Unsafe.As<ulong, Vector256<ulong>>(ref MemoryMarshal.GetReference(prevBlock));
             ref Vector256<ulong> refDest = ref Unsafe.As<ulong, Vector256<ulong>>(ref MemoryMarshal.GetReference(dest));
 
-            for (var n = 0; n < stateVectors.Length; ++n)
+            // The reference block is usually not in cache; request all 16 of its cache lines up front so that the
+            // misses overlap instead of stalling each column round in turn.
+            fixed (ulong* p = refBlock)
             {
-                Unsafe.Add(ref refState, n) = Avx2.Xor(Unsafe.Add(ref refB, n), Unsafe.Add(ref refPrev, n));
-                Unsafe.Add(ref refDest, n) = withXor ? Avx2.Xor(Unsafe.Add(ref refState, n), Unsafe.Add(ref refDest, n)) : Unsafe.Add(ref refState, n);
+                for (var line = 0; line < 128; line += 8)
+                    Sse.Prefetch0(p + line);
             }
 
-            // copy each round's eight vectors into locals so that the round runs in registers
+            // Each round's eight vectors are held in locals so that the round runs in registers. The column rounds
+            // load R = ref ^ prev directly (and write R, or R ^ dest, to dest); the row rounds, which come last, XOR
+            // their results straight into dest.
             for (int i = 0; i < 4; i++)
             {
-                ref var s = ref Unsafe.Add(ref refState, 8 * i);
-                var a0 = s; var b0 = Unsafe.Add(ref s, 1); var c0 = Unsafe.Add(ref s, 2); var d0 = Unsafe.Add(ref s, 3);
-                var a1 = Unsafe.Add(ref s, 4); var b1 = Unsafe.Add(ref s, 5); var c1 = Unsafe.Add(ref s, 6); var d1 = Unsafe.Add(ref s, 7);
+                var o = 8 * i;
+                var a0 = Load(ref refB, ref refPrev, ref refDest, o + 0, withXor);
+                var b0 = Load(ref refB, ref refPrev, ref refDest, o + 1, withXor);
+                var c0 = Load(ref refB, ref refPrev, ref refDest, o + 2, withXor);
+                var d0 = Load(ref refB, ref refPrev, ref refDest, o + 3, withXor);
+                var a1 = Load(ref refB, ref refPrev, ref refDest, o + 4, withXor);
+                var b1 = Load(ref refB, ref refPrev, ref refDest, o + 5, withXor);
+                var c1 = Load(ref refB, ref refPrev, ref refDest, o + 6, withXor);
+                var d1 = Load(ref refB, ref refPrev, ref refDest, o + 7, withXor);
                 Blake2Round1(ref a0, ref a1, ref b0, ref b1, ref c0, ref c1, ref d0, ref d1);
+                ref var s = ref Unsafe.Add(ref refState, o);
                 s = a0; Unsafe.Add(ref s, 1) = b0; Unsafe.Add(ref s, 2) = c0; Unsafe.Add(ref s, 3) = d0;
                 Unsafe.Add(ref s, 4) = a1; Unsafe.Add(ref s, 5) = b1; Unsafe.Add(ref s, 6) = c1; Unsafe.Add(ref s, 7) = d1;
             }
@@ -48,14 +59,26 @@ namespace Konscious.Security.Cryptography
                 var a0 = s; var a1 = Unsafe.Add(ref s, 4); var b0 = Unsafe.Add(ref s, 8); var b1 = Unsafe.Add(ref s, 12);
                 var c0 = Unsafe.Add(ref s, 16); var c1 = Unsafe.Add(ref s, 20); var d0 = Unsafe.Add(ref s, 24); var d1 = Unsafe.Add(ref s, 28);
                 Blake2Round2(ref a0, ref a1, ref b0, ref b1, ref c0, ref c1, ref d0, ref d1);
-                s = a0; Unsafe.Add(ref s, 4) = a1; Unsafe.Add(ref s, 8) = b0; Unsafe.Add(ref s, 12) = b1;
-                Unsafe.Add(ref s, 16) = c0; Unsafe.Add(ref s, 20) = c1; Unsafe.Add(ref s, 24) = d0; Unsafe.Add(ref s, 28) = d1;
+                ref var d = ref Unsafe.Add(ref refDest, i);
+                d = Avx2.Xor(d, a0);
+                Unsafe.Add(ref d, 4) = Avx2.Xor(Unsafe.Add(ref d, 4), a1);
+                Unsafe.Add(ref d, 8) = Avx2.Xor(Unsafe.Add(ref d, 8), b0);
+                Unsafe.Add(ref d, 12) = Avx2.Xor(Unsafe.Add(ref d, 12), b1);
+                Unsafe.Add(ref d, 16) = Avx2.Xor(Unsafe.Add(ref d, 16), c0);
+                Unsafe.Add(ref d, 20) = Avx2.Xor(Unsafe.Add(ref d, 20), c1);
+                Unsafe.Add(ref d, 24) = Avx2.Xor(Unsafe.Add(ref d, 24), d0);
+                Unsafe.Add(ref d, 28) = Avx2.Xor(Unsafe.Add(ref d, 28), d1);
             }
+        }
 
-            for (int i = 0; i < stateVectors.Length; i++)
-            {
-                Unsafe.Add(ref refDest, i) = Avx2.Xor(Unsafe.Add(ref refDest, i), Unsafe.Add(ref refState, i));
-            }
+        // Returns R[n] = ref[n] ^ prev[n] and writes R[n] (or R[n] ^ dest[n] on later passes) to dest[n].
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector256<ulong> Load(ref Vector256<ulong> refB, ref Vector256<ulong> refPrev, ref Vector256<ulong> refDest, int n, bool withXor)
+        {
+            var r = Avx2.Xor(Unsafe.Add(ref refB, n), Unsafe.Add(ref refPrev, n));
+            ref var d = ref Unsafe.Add(ref refDest, n);
+            d = withXor ? Avx2.Xor(r, d) : r;
+            return r;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
