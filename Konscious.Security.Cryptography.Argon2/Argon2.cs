@@ -31,19 +31,31 @@ namespace Konscious.Security.Cryptography
         }
 
         /// <summary>
-        /// Implementation of Reset
+        /// Allows <see cref="GetBytes"/> to be called again.
         /// </summary>
         public override void Reset()
         {
+            _bytesRequested = false;
         }
 
         /// <summary>
-        /// Implementation of GetBytes
+        /// Computes the Argon2 hash with the specified length.
         /// </summary>
-        /// <remarks>The lanes are processed in parallel; the calling thread does part of the work.</remarks>
+        /// <remarks>
+        /// <para>The lanes are processed in parallel; the calling thread does part of the work.</para>
+        /// <para>Unlike other <see cref="DeriveBytes"/> implementations, the result isn't a prefix of a longer
+        /// stream: the length is an input to the hash. To prevent mistakes like deriving a key and an IV with two
+        /// calls (which would return the same bytes), this method can be called only once per instance unless
+        /// <see cref="Reset"/> is called.</para>
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">This method was already called on this instance.</exception>
         public override byte[] GetBytes(int bc)
         {
             ValidateParameters(bc);
+
+            if (_bytesRequested)
+                throw new InvalidOperationException("GetBytes can be called only once per Argon2 instance; create a new instance or call Reset to compute the hash again.");
+            _bytesRequested = true;
 
             var n = BuildCore(bc);
             n.Salt = Salt;
@@ -187,5 +199,6 @@ namespace Konscious.Security.Cryptography
         private byte[]? _knownSecret;
         private byte[]? _associatedData;
         private bool _disposed;
+        private bool _bytesRequested;
     }
 }
