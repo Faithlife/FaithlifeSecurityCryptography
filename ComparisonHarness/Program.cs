@@ -79,7 +79,7 @@ namespace ComparisonHarness
                         {
                             RedirectStandardOutput = true,
                         };
-                        using var proc = Process.Start(info);
+                        using var proc = Process.Start(info) ?? throw new InvalidOperationException("Failed to start Python.");
 
                         proc.WaitForExit(30_000);
 
