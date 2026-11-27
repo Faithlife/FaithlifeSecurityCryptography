@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="ArgonBenchmarks/ArgonBenchmarks.csproj" />
+  <Project Path="ComparisonHarness/ComparisonHarness.csproj" />
+  <Project Path="Faithlife.Security.Cryptography.Argon2.Test/Faithlife.Security.Cryptography.Argon2.Test.csproj" />
+  <Project Path="Faithlife.Security.Cryptography.Argon2/Faithlife.Security.Cryptography.Argon2.csproj" />
+  <Project Path="Faithlife.Security.Cryptography.Blake2.Test/Faithlife.Security.Cryptography.Blake2.Test.csproj" />
+  <Project Path="Faithlife.Security.Cryptography.Blake2/Faithlife.Security.Cryptography.Blake2.csproj" />
+  <Project Path="tools/Build/Build.csproj" />
+</Solution>

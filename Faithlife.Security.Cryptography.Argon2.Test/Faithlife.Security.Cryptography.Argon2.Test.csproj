@@ -4,15 +4,9 @@
     <TargetFrameworks Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">net472;net481;$(TargetFrameworks)</TargetFrameworks>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="TestVectors\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Faithlife.Security.Cryptography.Argon2/Faithlife.Security.Cryptography.Argon2.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Konscious.Security.Cryptography.Blake2/Konscious.Security.Cryptography.Blake2.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Blake2Core" />
-    <!-- Blake2Core depends on NETStandard.Library 1.6.0, which pulls in vulnerable packages -->
-    <PackageReference Include="NETStandard.Library" VersionOverride="2.0.3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />

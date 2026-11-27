@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Konscious.Security.Cryptography.Argon2\Konscious.Security.Cryptography.Argon2.csproj" />
+    <ProjectReference Include="..\Faithlife.Security.Cryptography.Argon2\Faithlife.Security.Cryptography.Argon2.csproj" />
   </ItemGroup>
 
 </Project>
