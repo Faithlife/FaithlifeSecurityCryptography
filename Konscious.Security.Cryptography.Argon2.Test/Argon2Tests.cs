@@ -293,6 +293,7 @@ namespace Konscious.Security.Cryptography
         {
             var passwordWithSalt = Encoding.UTF8.GetBytes("PasswordWithSalt");
             var argon2 = new Argon2i(passwordWithSalt);
+            argon2.Salt = Encoding.UTF8.GetBytes("SomeSaltValue");
             argon2.DegreeOfParallelism = 4;
             argon2.MemorySize = 32 * 1024;
             argon2.Iterations = 4;

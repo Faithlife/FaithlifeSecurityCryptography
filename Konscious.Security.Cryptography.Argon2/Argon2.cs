@@ -62,7 +62,7 @@ namespace Konscious.Security.Cryptography
         /// <summary>
         /// The password hashing salt
         /// </summary>
-        /// <remarks>The value is copied when it is set.</remarks>
+        /// <remarks>The salt must be at least 8 bytes; RFC 9106 recommends 16 random bytes. The value is copied when it is set.</remarks>
         public byte[]? Salt
         {
             get => _salt;
@@ -95,13 +95,15 @@ namespace Konscious.Security.Cryptography
         public int Iterations { get; set; }
 
         /// <summary>
-        /// The number of 1kB memory blocks to use while proessing the hash
+        /// The number of 1 KiB memory blocks to use while processing the hash
         /// </summary>
+        /// <remarks>Must be at least 8 * <see cref="DegreeOfParallelism"/>.</remarks>
         public int MemorySize { get; set; }
 
         /// <summary>
         /// The number of lanes to use while processing the hash
         /// </summary>
+        /// <remarks>Must be between 1 and 2^24 - 1.</remarks>
         public int DegreeOfParallelism { get; set; }
 
         /// <summary>
@@ -141,18 +143,39 @@ namespace Konscious.Security.Cryptography
             if (_disposed)
                 throw new ObjectDisposedException(GetType().Name);
 
-            if (bc > 1024)
-                throw new NotSupportedException("Current implementation of Argon2 only supports generating up to 1024 bytes");
+            // limits from RFC 9106, section 3.1
+            if (bc < MinTagLength)
+                throw new ArgumentOutOfRangeException(nameof(bc), bc, $"Argon2 requires a tag length of at least {MinTagLength} bytes");
+
+            if (bc > MaxTagLength)
+                throw new NotSupportedException($"Current implementation of Argon2 only supports generating up to {MaxTagLength} bytes");
+
+            if (Salt is null || Salt.Length < MinSaltLength)
+                throw new InvalidOperationException($"Argon2 requires a Salt of at least {MinSaltLength} bytes");
 
             if (Iterations < 1)
                 throw new InvalidOperationException("Cannot perform an Argon2 Hash with out at least 1 iteration");
 
-            if (MemorySize < 4)
-                throw new InvalidOperationException("Argon2 requires a minimum of 4kB of memory (MemorySize >= 4)");
-
             if (DegreeOfParallelism < 1)
                 throw new InvalidOperationException("Argon2 requires at least 1 thread (DegreeOfParallelism)");
+
+            if (DegreeOfParallelism > MaxDegreeOfParallelism)
+                throw new InvalidOperationException($"Argon2 supports at most {MaxDegreeOfParallelism} lanes (DegreeOfParallelism)");
+
+            if (MemorySize / 8 < DegreeOfParallelism)
+                throw new InvalidOperationException("Argon2 requires at least 8 KiB of memory per lane (MemorySize >= 8 * DegreeOfParallelism)");
+
+            if (MemorySize / DegreeOfParallelism > MaxBlocksPerLane)
+                throw new NotSupportedException($"Current implementation of Argon2 supports at most {MaxBlocksPerLane} KiB of memory per lane (MemorySize / DegreeOfParallelism)");
         }
+
+        private const int MinTagLength = 4;
+        private const int MaxTagLength = 1024;
+        private const int MinSaltLength = 8;
+        private const int MaxDegreeOfParallelism = (1 << 24) - 1;
+
+        // each lane is stored in a single ulong[] of 128 * blocks elements
+        private const int MaxBlocksPerLane = int.MaxValue / 128;
 
         private readonly byte[] _password;
         private byte[]? _salt;
