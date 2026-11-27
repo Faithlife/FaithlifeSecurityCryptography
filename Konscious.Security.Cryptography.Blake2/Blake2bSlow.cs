@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 
 namespace Konscious.Security.Cryptography
@@ -49,6 +50,9 @@ namespace Konscious.Security.Cryptography
 
             for (var i = 0; i < 8; ++i)
                 Hash[i] ^= v[i] ^ v[i + 8];
+
+            Array.Clear(v, 0, v.Length);
+            Array.Clear(m, 0, m.Length);
         }
 
         private static ulong RotateSlow(ulong x, int y)

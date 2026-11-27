@@ -103,7 +103,19 @@ namespace Konscious.Security.Cryptography
                 result[i] = (byte)((_h[i >> 3] >> (8 * (i & 7))) & 0xff);
             }
 
+            Clear();
             return result;
+        }
+
+        /// <summary>
+        /// Clears the internal state, which can contain the key and message data.
+        /// </summary>
+        public void Clear()
+        {
+            Array.Clear(_h, 0, _h.Length);
+            Array.Clear(_t, 0, _t.Length);
+            Array.Clear(_b, 0, _b.Length);
+            _c = 0;
         }
 
         public abstract void Compress(bool isFinal);

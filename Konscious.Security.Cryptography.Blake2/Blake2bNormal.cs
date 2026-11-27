@@ -1,3 +1,4 @@
+using System;
 namespace Konscious.Security.Cryptography
 {
     internal class Blake2bNormal : Blake2bBase
@@ -146,6 +147,9 @@ namespace Konscious.Security.Cryptography
 
             for (var i = 0; i < 8; ++i)
                 Hash[i] ^= v[i] ^ v[i + 8];
+
+            Array.Clear(v, 0, v.Length);
+            Array.Clear(m, 0, m.Length);
         }
     }
 }

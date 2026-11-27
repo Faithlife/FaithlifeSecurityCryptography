@@ -173,6 +173,21 @@ namespace Konscious.Security.Cryptography
         }
 #endif
 
+        /// <summary>
+        /// Clears the hash state, which can contain the key and message data.
+        /// </summary>
+        /// <param name="disposing"><c>true</c> when called from <see cref="HashAlgorithm.Dispose()"/>.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _implementation?.Clear();
+                _implementation = null;
+            }
+
+            base.Dispose(disposing);
+        }
+
         private Blake2bBase CreateImplementation()
         {
             if (Vector.IsHardwareAccelerated)

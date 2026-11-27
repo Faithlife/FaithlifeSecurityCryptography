@@ -74,6 +74,14 @@ namespace Konscious.Security.Cryptography
         {
         }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                ClearBuffer();
+
+            base.Dispose(disposing);
+        }
+
         public override int Read(byte[] buffer, int offset, int count)
         {
             int totalRead = 0;
@@ -182,7 +190,10 @@ namespace Konscious.Security.Cryptography
             }
             else if (_buffer.Length < size)
             {
-                Array.Resize(ref _buffer, size);
+                // callers overwrite the buffer from the start, so its contents don't need to be preserved;
+                // clear the old buffer because it may contain secret data
+                Array.Clear(_buffer, 0, _buffer.Length);
+                _buffer = new byte[size];
             }
 
             _bufferOffset = 0;

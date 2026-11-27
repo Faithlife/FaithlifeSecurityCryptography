@@ -136,7 +136,7 @@ namespace Konscious.Security.Cryptography
         {
             XorLanes(lanes);
 
-            var ds = new LittleEndianActiveStream();
+            using var ds = new LittleEndianActiveStream();
             ds.Expose(lanes[0][lanes[0].BlockCount - 1]);
 
             ModifiedBlake2.Blake2Prime(lanes[0][1], ds, _tagLine);
@@ -169,7 +169,19 @@ namespace Konscious.Security.Cryptography
         internal async Task<Argon2Lane[]> InitializeLanes(byte[] password)
         {
             var blockHash = Initialize(password);
+            try
+            {
+                return await InitializeLanesFromHash(blockHash).ConfigureAwait(false);
+            }
+            finally
+            {
+                // H0 lets an attacker check a password guess without doing the memory-hard work
+                Array.Clear(blockHash, 0, blockHash.Length);
+            }
+        }
 
+        private async Task<Argon2Lane[]> InitializeLanesFromHash(byte[] blockHash)
+        {
             var lanes = new Argon2Lane[DegreeOfParallelism];
 
             // adjust memory size if needed so that each segment has
@@ -206,7 +218,7 @@ namespace Konscious.Security.Cryptography
                 int iClosure = i;
                 init[taskIndex] = Task.Run(() =>
                 {
-                    var stream = new LittleEndianActiveStream();
+                    using var stream = new LittleEndianActiveStream();
                     stream.Expose(blockHash);
                     stream.Expose(0);
                     stream.Expose(iClosure);
@@ -216,7 +228,7 @@ namespace Konscious.Security.Cryptography
 
                 init[taskIndex + 1] = Task.Run(() =>
                 {
-                    var stream = new LittleEndianActiveStream();
+                    using var stream = new LittleEndianActiveStream();
                     stream.Expose(blockHash);
                     stream.Expose(1);
                     stream.Expose(iClosure);
@@ -237,15 +249,14 @@ namespace Konscious.Security.Cryptography
                 throw;
             }
 
-            Array.Clear(blockHash, 0, blockHash.Length);
             return lanes;
         }
 
         internal byte[] Initialize(byte[] password)
         {
             // initialize the lanes
-            var blake2 = new HMACBlake2B(512);
-            var dataStream = new LittleEndianActiveStream();
+            using var blake2 = new HMACBlake2B(512);
+            using var dataStream = new LittleEndianActiveStream();
 
             dataStream.Expose(DegreeOfParallelism);
             dataStream.Expose(_tagLine);
@@ -265,7 +276,6 @@ namespace Konscious.Security.Cryptography
             blake2.Initialize();
             var blockhash = blake2.ComputeHash(dataStream);
 
-            dataStream.ClearBuffer();
             return blockhash;
         }
 

@@ -63,7 +63,7 @@ namespace Konscious.Security.Cryptography
 
         public static void Blake2Prime(Memory<ulong> memory, LittleEndianActiveStream dataStream, int size = -1)
         {
-            var hashStream = new LittleEndianActiveStream();
+            using var hashStream = new LittleEndianActiveStream();
 
             if (size < 0 || size > (memory.Length * 8))
             {
@@ -73,38 +73,44 @@ namespace Konscious.Security.Cryptography
             hashStream.Expose(size);
             hashStream.Expose(dataStream);
 
-
             if (size <= 64)
             {
-                var blake2 = new HMACBlake2B(8 * size);
+                using var blake2 = new HMACBlake2B(8 * size);
                 blake2.Initialize();
-                memory.Span.Blit(blake2.ComputeHash(hashStream).AsSpan().Slice(0,size), 0);
+                var hash = blake2.ComputeHash(hashStream);
+                memory.Span.Blit(hash.AsSpan().Slice(0, size), 0);
+                Array.Clear(hash, 0, hash.Length);
             }
             else
             {
-                var blake2 = new HMACBlake2B(512);
+                using var blake2 = new HMACBlake2B(512);
                 blake2.Initialize();
 
                 int offset = 0;
                 var chunk = blake2.ComputeHash(hashStream);
 
-                memory.Span.Blit(chunk.AsSpan().Slice(0,32), offset); // copy half of the chunk
+                memory.Span.Blit(chunk.AsSpan().Slice(0, 32), offset); // copy half of the chunk
                 offset += 4;
                 size -= 32;
 
                 while (size > 64)
                 {
                     blake2.Initialize();
-                    chunk = blake2.ComputeHash(chunk);
-                    memory.Span.Blit(chunk.AsSpan().Slice(0,32), offset); // half again
+                    var next = blake2.ComputeHash(chunk);
+                    Array.Clear(chunk, 0, chunk.Length);
+                    chunk = next;
+                    memory.Span.Blit(chunk.AsSpan().Slice(0, 32), offset); // half again
 
                     offset += 4;
                     size -= 32;
                 }
 
-                blake2 = new HMACBlake2B(size * 8);
-                blake2.Initialize();
-                memory.Span.Blit(blake2.ComputeHash(chunk).AsSpan().Slice(0,size), offset); // copy the rest
+                using var lastBlake2 = new HMACBlake2B(size * 8);
+                lastBlake2.Initialize();
+                var last = lastBlake2.ComputeHash(chunk);
+                memory.Span.Blit(last.AsSpan().Slice(0, size), offset); // copy the rest
+                Array.Clear(chunk, 0, chunk.Length);
+                Array.Clear(last, 0, last.Length);
             }
         }
     }
