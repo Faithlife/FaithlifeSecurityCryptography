@@ -84,12 +84,18 @@ namespace Faithlife.Security.Cryptography
             return r;
         }
 
+        // AVX-512VL has a native 64-bit rotate (vprorq); the JIT treats IsSupported as a constant, so each rotate
+        // compiles to one form or the other.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<ulong> Rotr32(Vector256<ulong> x) => Avx2.Shuffle(x.AsUInt32(), 0b_10_11_00_01).AsUInt64();
+        private static Vector256<ulong> Rotr32(Vector256<ulong> x) =>
+            Avx512F.VL.IsSupported ? Avx512F.VL.RotateRight(x, 32) : Avx2.Shuffle(x.AsUInt32(), 0b_10_11_00_01).AsUInt64();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vector256<ulong> Rotr24(Vector256<ulong> x)
         {
+            if (Avx512F.VL.IsSupported)
+                return Avx512F.VL.RotateRight(x, 24);
+
             var r24 = Vector256.Create((byte)3, 4, 5, 6, 7, 0, 1, 2, 11, 12, 13, 14, 15, 8, 9, 10, 3, 4, 5, 6, 7, 0, 1, 2, 11, 12, 13, 14, 15, 8, 9, 10);
             return Avx2.Shuffle(x.AsByte(), r24).AsUInt64();
         }
@@ -97,12 +103,16 @@ namespace Faithlife.Security.Cryptography
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vector256<ulong> Rotr16(Vector256<ulong> x)
         {
+            if (Avx512F.VL.IsSupported)
+                return Avx512F.VL.RotateRight(x, 16);
+
             var r16 = Vector256.Create((byte)2, 3, 4, 5, 6, 7, 0, 1, 10, 11, 12, 13, 14, 15, 8, 9, 2, 3, 4, 5, 6, 7, 0, 1, 10, 11, 12, 13, 14, 15, 8, 9);
             return Avx2.Shuffle(x.AsByte(), r16).AsUInt64();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<ulong> Rotr63(Vector256<ulong> x) => Avx2.Or(Avx2.ShiftLeftLogical(x, 1), Avx2.ShiftRightLogical(x, 63));
+        private static Vector256<ulong> Rotr63(Vector256<ulong> x) =>
+            Avx512F.VL.IsSupported ? Avx512F.VL.RotateRight(x, 63) : Avx2.Or(Avx2.ShiftLeftLogical(x, 1), Avx2.ShiftRightLogical(x, 63));
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void G1(ref Vector256<ulong> a0, ref Vector256<ulong> a1, ref Vector256<ulong> b0, ref Vector256<ulong> b1, ref Vector256<ulong> c0, ref Vector256<ulong> c1, ref Vector256<ulong> d0, ref Vector256<ulong> d1)

@@ -181,6 +181,12 @@ namespace Faithlife.Security.Cryptography
                 throw new ArgumentException("Argon2 blocks are 128 words");
 
 #if NET
+            if (ModifiedBlake2Avx512.IsSupported)
+            {
+                ModifiedBlake2Avx512.Compress(dest, refb, prev, withXor);
+                return;
+            }
+
             if (ModifiedBlake2Avx2.IsSupported)
             {
                 ModifiedBlake2Avx2.Compress(dest, refb, prev, withXor);
