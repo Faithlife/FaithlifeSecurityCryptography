@@ -176,6 +176,10 @@ namespace Faithlife.Security.Cryptography
 
         internal static void Compress(Span<ulong> dest, Span<ulong> refb, Span<ulong> prev, bool withXor)
         {
+            // both implementations access all 128 words of each block without bounds checks
+            if (dest.Length < 128 || refb.Length < 128 || prev.Length < 128)
+                throw new ArgumentException("Argon2 blocks are 128 words");
+
 #if NET
             if (ModifiedBlake2Avx2.IsSupported)
             {
@@ -186,11 +190,9 @@ namespace Faithlife.Security.Cryptography
             CompressScalar(dest, refb, prev, withXor);
         }
 
+        // Callers must pass blocks of at least 128 words; see Compress.
         internal unsafe static void CompressScalar(Span<ulong> dest, Span<ulong> refb, Span<ulong> prev, bool withXor)
         {
-            if (dest.Length < 128 || refb.Length < 128 || prev.Length < 128)
-                throw new ArgumentException("Argon2 blocks are 128 words");
-
             fixed (ulong* d = dest, r = refb, p = prev)
                 ModifiedBlake2.Compress(d, r, p, withXor);
         }

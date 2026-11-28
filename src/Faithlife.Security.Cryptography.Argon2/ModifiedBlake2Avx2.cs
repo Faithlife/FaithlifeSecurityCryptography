@@ -15,6 +15,7 @@ namespace Faithlife.Security.Cryptography
     {
         public static bool IsSupported => Avx2.IsSupported;
 
+        // Callers must pass blocks of at least 128 words; see Argon2Core.Compress.
         public static unsafe void Compress(Span<ulong> dest, ReadOnlySpan<ulong> refBlock, ReadOnlySpan<ulong> prevBlock, bool withXor)
         {
             Span<ulong> state = stackalloc ulong[128];
