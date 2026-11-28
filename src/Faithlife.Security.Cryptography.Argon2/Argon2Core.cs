@@ -234,7 +234,7 @@ namespace Faithlife.Security.Cryptography
                     BinaryPrimitives.WriteInt32LittleEndian(input.Slice(blockHash.Length + 4), lane);
 
                     ModifiedBlake2.HPrime(input, MemoryMarshal.AsBytes(lanes[lane][block]));
-                    input.Clear();
+                    SecureMemory.Clear(input);
                 });
             }
             finally

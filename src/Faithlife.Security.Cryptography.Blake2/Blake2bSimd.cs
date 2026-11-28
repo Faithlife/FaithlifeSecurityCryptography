@@ -15,6 +15,7 @@ namespace Faithlife.Security.Cryptography
             {
                 ulong* v = stackalloc ulong[16];
                 ulong* m = stackalloc ulong[16];
+                ulong* sigmaodd = stackalloc ulong[4];
 
                 fixed (ulong* hash = &Hash[0])
                 {
@@ -62,9 +63,6 @@ namespace Faithlife.Security.Cryptography
 
                 for (var i = 0; i < 12; ++i)
                 {
-#pragma warning disable CA2014 // Do not use stackalloc in loops
-                    ulong* sigmaodd = stackalloc ulong[4];
-#pragma warning restore CA2014 // Do not use stackalloc in loops
                     sigmaodd[0] = m[Blake2Constants.Sigma[i][0]];
                     sigmaodd[1] = m[Blake2Constants.Sigma[i][2]];
                     sigmaodd[2] = m[Blake2Constants.Sigma[i][4]];
@@ -189,6 +187,11 @@ namespace Faithlife.Security.Cryptography
 
                 for (var i = 0; i < 8; ++i)
                     Hash[i] ^= v[i] ^ v[i + 8];
+
+                // the message words can contain the key or password
+                SecureMemory.Clear(new Span<ulong>(v, 16));
+                SecureMemory.Clear(new Span<ulong>(m, 16));
+                SecureMemory.Clear(new Span<ulong>(sigmaodd, 4));
             }
         }
     }

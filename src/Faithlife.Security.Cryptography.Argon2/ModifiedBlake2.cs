@@ -79,6 +79,8 @@ namespace Faithlife.Security.Cryptography
                 d[0] ^= v0; d[1] ^= v1; d[16] ^= v2; d[17] ^= v3; d[32] ^= v4; d[33] ^= v5; d[48] ^= v6; d[49] ^= v7;
                 d[64] ^= v8; d[65] ^= v9; d[80] ^= v10; d[81] ^= v11; d[96] ^= v12; d[97] ^= v13; d[112] ^= v14; d[113] ^= v15;
             }
+
+            SecureMemory.Clear(new Span<ulong>(tmp, 128));
         }
 
         // Returns R[n] = ref[n] ^ prev[n] and writes R[n] (or R[n] ^ dest[n] on later passes) to dest[n].
@@ -129,7 +131,7 @@ namespace Faithlife.Security.Cryptography
             }
 
             Blake2bHash.Hash(v, output.Slice(offset, remaining));
-            v.Clear();
+            SecureMemory.Clear(v);
         }
     }
 }

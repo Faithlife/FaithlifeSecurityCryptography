@@ -69,6 +69,8 @@ namespace Faithlife.Security.Cryptography
                 Unsafe.Add(ref d, 24) = Avx2.Xor(Unsafe.Add(ref d, 24), d0);
                 Unsafe.Add(ref d, 28) = Avx2.Xor(Unsafe.Add(ref d, 28), d1);
             }
+
+            SecureMemory.Clear(state);
         }
 
         // Returns R[n] = ref[n] ^ prev[n] and writes R[n] (or R[n] ^ dest[n] on later passes) to dest[n].
