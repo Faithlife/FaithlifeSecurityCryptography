@@ -49,6 +49,7 @@ namespace Faithlife.Security.Cryptography
         /// <see cref="Reset"/> is called.</para>
         /// </remarks>
         /// <exception cref="InvalidOperationException">This method was already called on this instance.</exception>
+        /// <exception cref="PlatformNotSupportedException">The platform is big-endian.</exception>
         public override byte[] GetBytes(int bc)
         {
             ValidateParameters(bc);

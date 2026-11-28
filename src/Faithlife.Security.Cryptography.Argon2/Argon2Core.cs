@@ -48,6 +48,10 @@ namespace Faithlife.Security.Cryptography
         // private stuff starts here
         internal byte[] Hash(byte[] password)
         {
+            // the working memory is read and written as little-endian bytes without conversion
+            if (!BitConverter.IsLittleEndian)
+                throw new PlatformNotSupportedException("Argon2 is supported only on little-endian platforms");
+
             var blocksPerLane = BlocksPerLane;
             if (blocksPerLane < 4)
                 throw new InvalidOperationException($"Memory should be enough to provide at least 4 blocks per {nameof(DegreeOfParallelism)}");
@@ -156,21 +160,7 @@ namespace Faithlife.Security.Cryptography
                 var block = lane[lane.BlockCount - 1];
 
                 for (var b = 0; b < 128; ++b)
-                {
-                    if (!BitConverter.IsLittleEndian)
-                    {
-                        block[b] = (block[b] >> 56) ^
-                            ((block[b] >> 40) & 0xff00UL) ^
-                            ((block[b] >> 24) & 0xff0000UL) ^
-                            ((block[b] >> 8) & 0xff000000UL) ^
-                            ((block[b] << 8) & 0xff00000000UL) ^
-                            ((block[b] << 24) & 0xff0000000000UL) ^
-                            ((block[b] << 40) & 0xff000000000000UL) ^
-                            ((block[b] << 56) & 0xff00000000000000UL);
-                    }
-
                     data[b] ^= block[b];
-                }
             }
         }
 
