@@ -7,7 +7,7 @@
     <None Include="TestVectors\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Faithlife.Security.Cryptography.Blake2/Faithlife.Security.Cryptography.Blake2.csproj" />
+    <ProjectReference Include="../../src/Faithlife.Security.Cryptography.Blake2/Faithlife.Security.Cryptography.Blake2.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Blake2Core" />

@@ -3,8 +3,8 @@ obj
 project.lock.json
 /.vs
 *.user
-/Faithlife.Security.Cryptography.Argon2/Properties/PublishProfiles
-/Faithlife.Security.Cryptography.Blake2/Properties/PublishProfiles
+/src/Faithlife.Security.Cryptography.Argon2/Properties/PublishProfiles
+/src/Faithlife.Security.Cryptography.Blake2/Properties/PublishProfiles
 /publish
 /**/BenchmarkDotNet.Artifacts/
 artifacts/

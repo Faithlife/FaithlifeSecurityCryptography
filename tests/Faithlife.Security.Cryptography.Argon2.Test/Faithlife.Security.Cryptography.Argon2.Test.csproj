@@ -4,7 +4,7 @@
     <TargetFrameworks Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">net472;net481;$(TargetFrameworks)</TargetFrameworks>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Faithlife.Security.Cryptography.Argon2/Faithlife.Security.Cryptography.Argon2.csproj" />
+    <ProjectReference Include="../../src/Faithlife.Security.Cryptography.Argon2/Faithlife.Security.Cryptography.Argon2.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
