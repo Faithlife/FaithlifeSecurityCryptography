@@ -7,12 +7,13 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
-    <Authors>Keef Aragon</Authors>
-    <Copyright>(c) 2024 Keef Aragon</Copyright>
+    <Authors>Keef Aragon;Faithlife</Authors>
+    <Copyright>Copyright 2016–2024 Keef Aragon; Copyright 2026 Faithlife</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/kmaragon/Konscious.Security.Cryptography</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/Faithlife/FaithlifeSecurityCryptography</PackageProjectUrl>
+    <PackageReleaseNotes>https://github.com/Faithlife/FaithlifeSecurityCryptography/blob/master/ReleaseNotes.md</PackageReleaseNotes>
     <RepositoryType>git</RepositoryType>
-    <RepositoryUrl>https://github.com/kmaragon/Konscious.Security.Cryptography.git</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Faithlife/FaithlifeSecurityCryptography.git</RepositoryUrl>
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>low</NuGetAuditLevel>

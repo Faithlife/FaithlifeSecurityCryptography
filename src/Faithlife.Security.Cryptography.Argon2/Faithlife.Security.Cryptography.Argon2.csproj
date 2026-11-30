@@ -1,17 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net462;net8.0;net10.0</TargetFrameworks>
-    <VersionPrefix>1.3.1</VersionPrefix>
-    <Description>An implementation of Argon2 winner of PHC
-
-https://password-hashing.net/#argon2
-
-Usage follows standard types found in System.Security.Cryptography in corefx. Specifically DeriveBytes.
-
-C# Implementation of the Argon2 1.3 spec with variants for Argon2i, Argon2d, and Argon2id
-
-      </Description>
-    <PackageTags>crypto;cryptography;argon2;argon2i;argon2d;argon2id;password</PackageTags>
+    <VersionPrefix>2.0.0</VersionPrefix>
+    <Description>Argon2 password hashing (RFC 9106).</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RewritePackageReadmeLinks>true</RewritePackageReadmeLinks>
+    <PackageTags>crypto;cryptography;argon2;argon2i;argon2d;argon2id;password;rfc9106</PackageTags>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
@@ -23,6 +17,9 @@ C# Implementation of the Argon2 1.3 spec with variants for Argon2i, Argon2d, and
     <Compile Include="../Faithlife.Security.Cryptography.Blake2/Blake2bSimd.cs" Link="Blake2/Blake2bSimd.cs" />
     <Compile Include="../Faithlife.Security.Cryptography.Blake2/Blake2Constants.cs" Link="Blake2/Blake2Constants.cs" />
     <Compile Include="../Faithlife.Security.Cryptography.Blake2/SecureMemory.cs" Link="Blake2/SecureMemory.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Memory" />
