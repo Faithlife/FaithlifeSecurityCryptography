@@ -16,7 +16,8 @@ defaults:
     shell: pwsh
 
 permissions:
-  contents: read
+  contents: write
+  id-token: write
 
 jobs:
   build-matrix:
@@ -69,3 +70,32 @@ jobs:
     - name: Build succeeded
       if: ${{ needs.build-matrix.result == 'success' }}
       run: Write-Host "Build succeeded."
+
+  publish:
+    name: Publish
+    runs-on: windows-latest
+    needs: build
+    if: github.repository_owner == 'Faithlife' && github.ref == 'refs/heads/master'
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v6
+    - name: Install .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 8.0.x
+        global-json-file: global.json
+    - name: Download packages
+      uses: actions/download-artifact@v8
+      with:
+        name: nuget-packages
+        path: release
+    - name: Log in to NuGet
+      uses: NuGet/login@v1
+      id: nuget-login
+      with:
+        user: bgrainger
+    - name: Publish
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+      run: ./build.ps1 publish --skip package --trigger publish-nuget-output
